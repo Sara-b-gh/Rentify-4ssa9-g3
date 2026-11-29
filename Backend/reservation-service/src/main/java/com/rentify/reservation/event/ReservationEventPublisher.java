@@ -34,7 +34,7 @@ public class ReservationEventPublisher {
 
     private void publier(String routingKey, String type, Reservation r) {
         ReservationEvent event = new ReservationEvent(type, r.getId(), r.getClientId(),
-                r.getVehiculeId(), r.getDateDebut(), r.getDateFin(), Instant.now());
+                r.getVehiculeId(), r.getDateDebut(), r.getDateFin(), Instant.now(), r.getMontantEstime());
         try {
             rabbitTemplate.convertAndSend(exchange, routingKey, event);
             log.info("Événement {} publié pour la réservation {}", type, r.getId());

@@ -27,6 +27,7 @@ spring:
     port: 5672
     username: ${RABBIT_USER:guest}
     password: ${RABBIT_PASSWORD:guest}
+    connection-timeout: 2000   # ms : échec rapide si RabbitMQ est arrêté
     listener:
       simple:
         auto-startup: ${RABBIT_ENABLED:false}   # false : pas besoin de RabbitMQ pour tester
@@ -45,8 +46,14 @@ eureka:
   client:
     # false tant qu'Eureka n'est pas lancé ; mettre EUREKA_ENABLED=true ensuite
     enabled: ${EUREKA_ENABLED:false}
+    register-with-eureka: true
+    fetch-registry: true
+    healthcheck:
+      enabled: true            # le statut de /actuator/health est publié dans Eureka
     service-url:
       defaultZone: ${EUREKA_URL:http://localhost:8761/eureka}
+  instance:
+    prefer-ip-address: true
 
 # Resilience4j : par défaut le TimeLimiter coupe l'appel à 1 seconde (trop court au 1er appel).
 # On le met à 5 s, au-dessus du readTimeout Feign (3 s).
@@ -70,7 +77,16 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: always
   health:
     rabbit:
       enabled: ${RABBIT_ENABLED:false}
+
+# Visible dans /actuator/info et dans le dashboard Eureka
+info:
+  app:
+    name: reservation-service
+    description: Rentify - microservice reservation

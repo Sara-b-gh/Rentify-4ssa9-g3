@@ -22,7 +22,7 @@ Port : **8082**. Santé : http://localhost:8082/actuator/health
 Exemple :
 ```
 POST /api/reservations
-{"clientId":"client-1","vehiculeId":"3fa85f64-5717-4562-b3fc-2c963f66afa6","dateDebut":"2026-12-01","dateFin":"2026-12-05"}
+{"clientId":1,"vehiculeId":1,"dateDebut":"2026-12-01","dateFin":"2026-12-05"}
 ```
 
 ## Événements (RabbitMQ, échange `rentify.events`)
