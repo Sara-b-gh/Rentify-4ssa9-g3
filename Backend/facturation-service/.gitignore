@@ -1,22 +1,37 @@
-# Maven
-target/
 
-# IntelliJ
+# Java / Maven
+target/
+out/
+*.class
+
+# Angular / Node.js
+node_modules/
+.angular/
+dist/
+coverage/
+
+# IntelliJ IDEA
 .idea/
 *.iml
 *.iws
-out/
+*.ipr
 
-# Eclipse / VS Code
-.classpath
-.project
-.settings/
-.vscode/
+# Secrets et variables d'environnement
+.env
+.env.*
+!.env.example
 
-# Logs and OS files
+# Logs
 *.log
-.DS_Store
-Thumbs.db
+logs/
 
-# Secrets
-application-local.yml
+# Windows
+Thumbs.db
+Desktop.ini
+
+# macOS
+.DS_Store
+
+# Temporary files
+*.tmp
+*.bak

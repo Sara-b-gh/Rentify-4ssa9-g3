@@ -1,0 +1,188 @@
+
+server:
+  port: 8080
+
+spring:
+  application:
+    name: api-gateway
+
+  cloud:
+    gateway:
+
+      globalcors:
+        add-to-simple-url-handler-mapping: true
+        cors-configurations:
+          '[/**]':
+            allowedOrigins:
+              - "http://localhost:4200"
+              - "http://localhost:4201"
+            allowedMethods:
+              - GET
+              - POST
+              - PUT
+              - PATCH
+              - DELETE
+              - OPTIONS
+            allowedHeaders: "*"
+
+      routes:
+
+        # =====================================
+        # ROUTES API
+        # =====================================
+
+        # UTILISATEURS
+        - id: utilisateurs-service
+          uri: lb://utilisateurs-service
+          predicates:
+            - Path=/api/utilisateurs/**
+
+        # FLOTTE
+        - id: flotte-service
+          uri: lb://flotte-service
+          predicates:
+            - Path=/api/vehicules/**
+
+        # RESERVATION
+        - id: reservation-service
+          uri: lb://reservation-service
+          predicates:
+            - Path=/api/reservations/**
+
+        # CONTRATS
+        - id: contrats-service
+          uri: lb://contrats-service
+          predicates:
+            - Path=/api/contrats/**,/api/conducteurs/**,/api/etats-des-lieux/**
+
+        # INFRACTIONS
+        - id: infractions-service
+          uri: lb://infractions-service
+          predicates:
+            - Path=/api/infractions/**
+
+        # MAINTENANCE
+        - id: maintenance-service
+          uri: lb://maintenance-service
+          predicates:
+            - Path=/api/maintenances/**
+
+        # FACTURATION
+        - id: facturation-service
+          uri: lb://facturation-service
+          predicates:
+            - Path=/api/factures/**,/api/paiements/**,/api/penalites/**
+
+        # =====================================
+        # ROUTES SWAGGER
+        # =====================================
+
+        - id: utilisateurs-swagger
+          uri: lb://utilisateurs-service
+          predicates:
+            - Path=/v3/api-docs/utilisateurs
+          filters:
+            - SetPath=/v3/api-docs
+
+        - id: flotte-swagger
+          uri: lb://flotte-service
+          predicates:
+            - Path=/v3/api-docs/flotte
+          filters:
+            - SetPath=/v3/api-docs
+
+        - id: reservation-swagger
+          uri: lb://reservation-service
+          predicates:
+            - Path=/v3/api-docs/reservation
+          filters:
+            - SetPath=/v3/api-docs
+
+        - id: contrats-swagger
+          uri: lb://contrats-service
+          predicates:
+            - Path=/v3/api-docs/contrats
+          filters:
+            - SetPath=/v3/api-docs
+
+        - id: infractions-swagger
+          uri: lb://infractions-service
+          predicates:
+            - Path=/v3/api-docs/infractions
+          filters:
+            - SetPath=/v3/api-docs
+
+        - id: maintenance-swagger
+          uri: lb://maintenance-service
+          predicates:
+            - Path=/v3/api-docs/maintenance
+          filters:
+            - SetPath=/v3/api-docs
+
+        - id: facturation-swagger
+          uri: lb://facturation-service
+          predicates:
+            - Path=/v3/api-docs/facturation
+          filters:
+            - SetPath=/v3/api-docs
+
+# =====================================
+# EUREKA SERVICE DISCOVERY
+# =====================================
+
+eureka:
+  client:
+    enabled: true
+    register-with-eureka: true
+    fetch-registry: true
+    service-url:
+      defaultZone: http://localhost:8761/eureka/
+
+  instance:
+    prefer-ip-address: true
+
+# =====================================
+# SWAGGER CENTRALISE
+# =====================================
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    disable-swagger-default-url: true
+    urls-primary-name: Facturation Service
+
+    urls:
+      - name: Facturation Service
+        url: /v3/api-docs/facturation
+
+      - name: Utilisateurs Service
+        url: /v3/api-docs/utilisateurs
+
+      - name: Flotte Service
+        url: /v3/api-docs/flotte
+
+      - name: Reservation Service
+        url: /v3/api-docs/reservation
+
+      - name: Contrats Service
+        url: /v3/api-docs/contrats
+
+      - name: Infractions Service
+        url: /v3/api-docs/infractions
+
+      - name: Maintenance Service
+        url: /v3/api-docs/maintenance
+
+# =====================================
+# ACTUATOR
+# =====================================
+
+management:
+  endpoint:
+    gateway:
+      enabled: true
+
+  endpoints:
+    web:
+      exposure:
+        include: health,info,gateway

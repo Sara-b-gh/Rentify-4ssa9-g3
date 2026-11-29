@@ -1,0 +1,386 @@
+﻿<div class="layout">
+
+  <aside class="sidebar">
+
+    <div class="brand">
+      <div class="logo">
+        <i class="bi bi-car-front-fill"></i>
+      </div>
+      <div>
+        <h2>Rentify<span>.</span></h2>
+        <small>Rental Management</small>
+      </div>
+    </div>
+
+    <div class="nav-label">GESTION FINANCIERE</div>
+
+    <button
+      *ngFor="let item of menu"
+      class="nav-item"
+      [class.active]="page === item.id"
+      (click)="changerPage(item.id)">
+      <i class="bi" [ngClass]="'bi-' + item.icon"></i>
+      {{ item.label }}
+    </button>
+
+    <div class="sidebar-bottom">
+      <div class="system-status">
+        <span class="dot" [class.offline]="!connected"></span>
+        {{ connected ? 'Gateway connecte' : 'Gateway non confirme' }}
+      </div>
+      <small>Rentify Platform - v1.0</small>
+    </div>
+
+  </aside>
+
+  <main class="main">
+
+    <header class="topbar">
+      <div>
+        <small>ESPACE ADMINISTRATION</small>
+        <h3>Gestion de facturation</h3>
+      </div>
+
+      <div class="top-actions">
+        <button class="refresh" (click)="charger()" [disabled]="loading">
+          <i class="bi bi-arrow-clockwise"></i> Actualiser
+        </button>
+        <div class="avatar">AD</div>
+      </div>
+    </header>
+
+    <section class="content">
+
+      <div class="alert error" *ngIf="error">
+        <i class="bi bi-exclamation-triangle"></i> {{ error }}
+      </div>
+
+      <div class="alert success" *ngIf="success">
+        <i class="bi bi-check-circle"></i> {{ success }}
+      </div>
+
+      <div class="panel" *ngIf="loading">
+        Chargement des donnees...
+      </div>
+
+      <div *ngIf="page === 'dashboard'">
+
+        <div class="page-heading">
+          <div>
+            <h1>Tableau de bord</h1>
+            <p>Suivez les performances financieres de Rentify.</p>
+          </div>
+          <span class="tag">Facturation Service</span>
+        </div>
+
+        <div class="stats-grid">
+
+          <div class="stat">
+            <div class="stat-icon blue">
+              <i class="bi bi-receipt"></i>
+            </div>
+            <p>Total facture</p>
+            <h2>{{ totalFacture | number:'1.2-2' }} <small>DT</small></h2>
+          </div>
+
+          <div class="stat">
+            <div class="stat-icon green">
+              <i class="bi bi-wallet2"></i>
+            </div>
+            <p>Montant encaisse</p>
+            <h2>{{ totalPaye | number:'1.2-2' }} <small>DT</small></h2>
+          </div>
+
+          <div class="stat">
+            <div class="stat-icon orange">
+              <i class="bi bi-hourglass-split"></i>
+            </div>
+            <p>Reste a payer</p>
+            <h2>{{ totalRestant | number:'1.2-2' }} <small>DT</small></h2>
+          </div>
+
+          <div class="stat">
+            <div class="stat-icon purple">
+              <i class="bi bi-files"></i>
+            </div>
+            <p>Factures</p>
+            <h2>{{ factures.length }}</h2>
+            <small>{{ facturesPayees }} soldees</small>
+          </div>
+
+        </div>
+
+        <div class="panel progress-panel">
+          <div class="panel-heading">
+            <div>
+              <h3>Suivi des encaissements</h3>
+              <p>Progression globale des paiements</p>
+            </div>
+            <strong>{{ progression | number:'1.0-0' }} %</strong>
+          </div>
+
+          <div class="progress-track">
+            <div class="progress-fill" [style.width.%]="progression"></div>
+          </div>
+        </div>
+
+      </div>
+
+      <div *ngIf="page === 'factures'">
+
+        <div class="page-heading">
+          <div>
+            <h1>Factures</h1>
+            <p>Creation et suivi des factures clients.</p>
+          </div>
+        </div>
+
+        <form class="panel form-panel" (ngSubmit)="creerFacture()">
+          <h3>Nouvelle facture</h3>
+          <p>Le contrat doit exister et etre cloture.</p>
+
+          <div class="fields">
+            <label>
+              Identifiant du contrat
+              <input type="number" min="1" required
+                name="contratId"
+                [(ngModel)]="nouvelleFacture.contratId">
+            </label>
+            <button type="submit" class="primary" [disabled]="submitting">
+              <i class="bi bi-plus-lg"></i> Creer la facture
+            </button>
+          </div>
+        </form>
+
+      </div>
+
+      <div class="panel" *ngIf="page === 'dashboard' || page === 'factures'">
+
+        <div class="panel-heading">
+          <div>
+            <h3>Liste des factures</h3>
+            <p>{{ factures.length }} facture(s) enregistree(s)</p>
+          </div>
+          <button class="primary" *ngIf="page === 'dashboard'"
+            (click)="changerPage('factures')">
+            + Facture
+          </button>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Facture</th>
+                <th>Client</th>
+                <th>Contrat</th>
+                <th>Montant</th>
+                <th>Reste</th>
+                <th>Statut</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+
+            <tbody>
+              <tr *ngFor="let f of factures">
+                <td><strong>#{{ f.id }}</strong><br>
+                  <small>{{ f.dateEmission }}</small></td>
+                <td>#{{ f.clientId }}</td>
+                <td>#{{ f.contratId }}</td>
+                <td>{{ f.montantTotal | number:'1.2-2' }} DT</td>
+                <td>{{ reste(f) | number:'1.2-2' }} DT</td>
+                <td>
+                  <span class="status"
+                    [class.paid]="f.statut === 'PAYEE'">
+                    {{ f.statut }}
+                  </span>
+                </td>
+                <td>
+                  <button class="outline"
+                    *ngIf="f.statut !== 'PAYEE'"
+                    (click)="preparerPaiement(f)">Payer</button>
+                  <span *ngIf="f.statut === 'PAYEE'">Soldee</span>
+                </td>
+              </tr>
+
+              <tr *ngIf="!factures.length">
+                <td colspan="7" class="empty">Aucune facture disponible.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+      </div>
+
+      <div *ngIf="page === 'paiements'">
+
+        <div class="page-heading">
+          <div>
+            <h1>Paiements</h1>
+            <p>Enregistrez et consultez les encaissements.</p>
+          </div>
+        </div>
+
+        <form class="panel form-panel" (ngSubmit)="effectuerPaiement()">
+
+          <h3>Nouveau paiement</h3>
+          <p>Une notification est declenchee apres un paiement valide.</p>
+
+          <div class="fields">
+
+            <label>
+              Facture
+              <select name="factureId" required
+                [(ngModel)]="paiement.factureId">
+                <option [ngValue]="0" disabled>Choisir une facture</option>
+                <option *ngFor="let f of facturesOuvertes"
+                  [ngValue]="f.id">
+                  Facture #{{ f.id }} - {{ reste(f) }} DT restants
+                </option>
+              </select>
+            </label>
+
+            <label>
+              Montant (DT)
+              <input type="number" required min="0.01" step="0.01"
+                name="montant" [(ngModel)]="paiement.montant">
+            </label>
+
+            <label>
+              Mode de paiement
+              <select name="mode" [(ngModel)]="paiement.mode">
+                <option value="CARTE">Carte bancaire</option>
+                <option value="ESPECES">Especes</option>
+                <option value="VIREMENT">Virement</option>
+              </select>
+            </label>
+
+          </div>
+
+          <div class="payment-summary">
+            Reste a payer :
+            <strong>{{ montantRestantSelectionne() | number:'1.2-2' }} DT</strong>
+          </div>
+
+          <button type="submit" class="primary"
+            [disabled]="submitting || !facturesOuvertes.length">
+            <i class="bi bi-check-circle"></i> Confirmer le paiement
+          </button>
+
+        </form>
+
+        <div class="panel">
+
+          <div class="panel-heading">
+            <h3>Historique des paiements</h3>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Facture</th>
+                  <th>Montant</th>
+                  <th>Mode</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr *ngFor="let p of paiements">
+                  <td>#{{ p.id }}</td>
+                  <td>#{{ p.factureId }}</td>
+                  <td>{{ p.montant | number:'1.2-2' }} DT</td>
+                  <td>{{ p.mode }}</td>
+                </tr>
+                <tr *ngIf="!paiements.length">
+                  <td colspan="4" class="empty">Aucun paiement.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+        </div>
+
+        <div class="panel notification-panel">
+          <i class="bi bi-envelope-check"></i>
+          <div>
+            <h3>Notifications de paiement</h3>
+            <p>RabbitMQ transmet les confirmations au service SMTP.</p>
+          </div>
+          <a href="http://127.0.0.1:8025"
+            target="_blank" rel="noopener">Ouvrir Mailpit</a>
+        </div>
+
+      </div>
+
+      <div *ngIf="page === 'penalites'">
+
+        <div class="page-heading">
+          <div>
+            <h1>Penalites</h1>
+            <p>Gestion des infractions associees aux factures.</p>
+          </div>
+        </div>
+
+        <form class="panel form-panel" (ngSubmit)="ajouterPenalite()">
+          <h3>Nouvelle penalite</h3>
+          <p>Le microservice Infractions doit etre disponible.</p>
+
+          <div class="fields">
+            <label>
+              Facture
+              <select name="factureId" required
+                [(ngModel)]="penalite.factureId">
+                <option [ngValue]="0" disabled>Choisir une facture</option>
+                <option *ngFor="let f of facturesOuvertes"
+                  [ngValue]="f.id">Facture #{{ f.id }}</option>
+              </select>
+            </label>
+
+            <label>
+              Identifiant de l'infraction
+              <input type="number" required min="1"
+                name="infractionId"
+                [(ngModel)]="penalite.infractionId">
+            </label>
+
+            <button type="submit" class="primary"
+              [disabled]="submitting || !facturesOuvertes.length">
+              Ajouter la penalite
+            </button>
+          </div>
+        </form>
+
+        <div class="panel">
+          <div class="panel-heading"><h3>Liste des penalites</h3></div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>ID</th><th>Facture</th><th>Infraction</th><th>Montant</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr *ngFor="let p of penalites">
+                  <td>#{{ p.id }}</td>
+                  <td>#{{ p.factureId }}</td>
+                  <td>#{{ p.infractionId }}</td>
+                  <td>{{ p.montant == null ? '-' : p.montant + ' DT' }}</td>
+                </tr>
+                <tr *ngIf="!penalites.length">
+                  <td colspan="4" class="empty">Aucune penalite.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+      </div>
+
+      <footer>Rentify - Microservices Architecture</footer>
+
+    </section>
+
+  </main>
+
+</div>

@@ -1,0 +1,41 @@
+
+services:
+  mysql-facturation:
+    image: mysql:8.0
+    container_name: mysql-facturation
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: facturation_db
+      MYSQL_USER: facturation
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+    ports:
+      - "127.0.0.1:3307:3306"
+    volumes:
+      - facturation_data:/var/lib/mysql
+
+  rabbitmq:
+    image: rabbitmq:4-management
+    container_name: rentify-rabbitmq
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: rentify
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD}
+    ports:
+      - "127.0.0.1:5673:5672"
+      - "127.0.0.1:15673:15672"
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+      - ./rabbitmq.conf:/etc/rabbitmq/rabbitmq.conf:ro
+
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: rentify-mailpit
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:1025:1025"
+      - "127.0.0.1:8025:8025"
+
+volumes:
+  facturation_data:
+  rabbitmq_data:

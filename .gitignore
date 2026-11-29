@@ -1,0 +1,29 @@
+﻿# Java / Maven
+target/
+out/
+*.class
+
+# Angular
+node_modules/
+.angular/
+dist/
+coverage/
+
+# IntelliJ
+.idea/
+*.iml
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Logs
+*.log
+
+# Windows
+Thumbs.db
+Desktop.ini
+
+# macOS
+.DS_Store
