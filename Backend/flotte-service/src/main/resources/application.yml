@@ -1,0 +1,71 @@
+# ===== Configuration du microservice Flotte =====
+server:
+  port: 8081
+
+spring:
+  application:
+    name: flotte-service
+
+  # Base MySQL (XAMPP) : une base propre à ce service (flotte_db), créée automatiquement
+  datasource:
+    url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:flotte_db}?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+    username: ${DB_USER:root}
+    password: ${DB_PASSWORD:}
+
+  rabbitmq:
+    dynamic: ${RABBIT_ENABLED:false}
+    host: ${RABBIT_HOST:localhost}
+    port: ${RABBIT_PORT:5672}
+    username: ${RABBIT_USER:guest}
+    password: ${RABBIT_PASSWORD:guest}
+    listener:
+      simple:
+        auto-startup: ${RABBIT_ENABLED:false}
+        default-requeue-rejected: false
+        retry:
+          enabled: true
+          max-attempts: 3
+          initial-interval: 1000ms
+          multiplier: 2
+          max-interval: 5000ms
+
+  jpa:
+    hibernate:
+      ddl-auto: update        # crée / met à jour les tables automatiquement
+    open-in-view: false
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: always
+  health:
+    rabbit:
+      enabled: ${RABBIT_ENABLED:false}
+
+# ===== Service Discovery (chapitre 4) : Eureka Client =====
+# Inactif par défaut ; activé par le profil "eureka" (voir application-eureka.yml).
+eureka:
+  client:
+    enabled: ${EUREKA_ENABLED:false}
+    register-with-eureka: true
+    fetch-registry: true
+    healthcheck:
+      enabled: true            # le statut de /actuator/health est publié dans Eureka
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka}
+  instance:
+    prefer-ip-address: true
+
+# Visible dans /actuator/info et dans le dashboard Eureka
+info:
+  app:
+    name: flotte-service
+    description: Rentify - microservice flotte
+
+rentify:
+  events:
+    exchange: ${RENTIFY_EVENTS_EXCHANGE:rentify.events}
