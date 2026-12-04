@@ -1,16 +1,19 @@
 package com.rentify.reservation.web;
 
+import com.rentify.reservation.dto.EstimationResponse;
 import com.rentify.reservation.dto.ModifierDatesRequest;
 import com.rentify.reservation.dto.ReservationRequest;
 import com.rentify.reservation.dto.ReservationResponse;
 import com.rentify.reservation.service.ReservationService;
 import jakarta.validation.Valid;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import java.net.URI;
+import java.time.LocalDate;
 import java.util.List;
 
 /** API REST du service Réservation. */
@@ -31,6 +34,15 @@ public class ReservationController {
         URI location = ServletUriComponentsBuilder.fromCurrentRequest()
                 .path("/{id}").buildAndExpand(body.id()).toUri();
         return ResponseEntity.created(location).body(body);
+    }
+
+    /** POINT D'EXCELLENCE - 200 : estimation du prix (avec remise longue durée) sans créer de réservation ; 400 dates invalides. */
+    @GetMapping("/estimation")
+    public EstimationResponse estimer(
+            @RequestParam Long vehiculeId,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate debut,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fin) {
+        return service.estimer(vehiculeId, debut, fin);
     }
 
     /** 200 trouvée, 404 introuvable. */

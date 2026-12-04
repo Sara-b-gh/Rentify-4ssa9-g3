@@ -1,0 +1,9 @@
+# Profil "h2" : démarrer sans MySQL (tests rapides)
+spring:
+  datasource:
+    url: jdbc:h2:mem:notification_db;MODE=MySQL;DB_CLOSE_DELAY=-1
+    username: sa
+    password:
+  jpa:
+    hibernate:
+      ddl-auto: create-drop

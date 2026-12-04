@@ -1,0 +1,16 @@
+# Profil "eureka" : le Gateway trouve les microservices par leur NOM dans Eureka (load balancing).
+eureka:
+  client:
+    enabled: true
+
+rentify:
+  gateway:
+    services:
+      flotte: lb://flotte-service
+      reservations: lb://reservation-service
+      contrats: lb://contrats-service
+      infractions: lb://infractions-service
+      facturation: lb://facturation-service
+      maintenance: lb://maintenance-service
+      utilisateurs: lb://utilisateurs-service
+      notifications: lb://notification-service

@@ -6,6 +6,7 @@ import com.rentify.reservation.client.UtilisateurClient;
 import com.rentify.reservation.client.UtilisateurResponse;
 import com.rentify.reservation.domain.Reservation;
 import com.rentify.reservation.domain.StatutReservation;
+import com.rentify.reservation.dto.EstimationResponse;
 import com.rentify.reservation.dto.ReservationRequest;
 import com.rentify.reservation.event.ReservationEventPublisher;
 import com.rentify.reservation.exception.ConflitReservationException;
@@ -109,5 +110,43 @@ class ReservationServiceTest {
         service.annuler(id);
         assertEquals(StatutReservation.ANNULEE, r.getStatut());
         assertThrows(ConflitReservationException.class, () -> service.annuler(id));
+    }
+
+    @Test
+    void creer_dixJours_appliqueLaRemiseDe10Pourcent() {
+        LocalDate d = LocalDate.now().plusDays(5);
+        LocalDate f = d.plusDays(10);
+        when(repository.existeChevauchement(any(), any(), any(), any(), any())).thenReturn(false);
+        when(flotteClient.verifierDisponibilite(vehicule, d, f)).thenReturn(new DisponibiliteResponse(true, 50.0));
+        when(repository.save(any(Reservation.class))).thenAnswer(i -> i.getArgument(0));
+
+        Reservation r = service.creer(new ReservationRequest(1L, vehicule, d, f));
+
+        assertEquals(450.0, r.getMontantEstime());   // 10 jours x 50 = 500, moins 10 %
+    }
+
+    @Test
+    void tauxRemise_parPaliers() {
+        assertEquals(0, ReservationService.tauxRemise(6));
+        assertEquals(10, ReservationService.tauxRemise(7));
+        assertEquals(15, ReservationService.tauxRemise(14));
+        assertEquals(20, ReservationService.tauxRemise(30));
+    }
+
+    @Test
+    void estimer_retourneBrutRemiseEtNet() {
+        LocalDate d = LocalDate.now().plusDays(5);
+        LocalDate f = d.plusDays(14);
+        when(repository.existeChevauchement(any(), any(), any(), any(), any())).thenReturn(false);
+        when(flotteClient.verifierDisponibilite(vehicule, d, f)).thenReturn(new DisponibiliteResponse(true, 50.0));
+
+        EstimationResponse e = service.estimer(vehicule, d, f);
+
+        assertEquals(14, e.jours());
+        assertEquals(700.0, e.montantBrut());
+        assertEquals(15, e.remisePourcent());
+        assertEquals(105.0, e.remise());
+        assertEquals(595.0, e.montantNet());
+        assertTrue(e.disponible());
     }
 }

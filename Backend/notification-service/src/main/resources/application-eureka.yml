@@ -1,0 +1,8 @@
+# Profil "eureka" : le service s'enregistre dans Eureka et appelle Utilisateurs par son nom logique.
+eureka:
+  client:
+    enabled: true
+
+rentify:
+  utilisateurs:
+    url: ""

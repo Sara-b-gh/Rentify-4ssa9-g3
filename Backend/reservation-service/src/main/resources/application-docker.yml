@@ -5,3 +5,17 @@ spring:
     url: jdbc:mysql://localhost:3308/reservation_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
     username: root
     password: root
+  rabbitmq:
+    listener:
+      simple:
+        auto-startup: true     # le listener "utilisateur désactivé" démarre avec RabbitMQ (Docker)
+
+# Le profil docker publie réellement les événements sur RabbitMQ (Notification envoie les emails).
+# Plus besoin de la variable RABBIT_ENABLED : RabbitMQ tourne dans Docker avec ce profil.
+rentify:
+  events:
+    enabled: true
+management:
+  health:
+    rabbit:
+      enabled: true

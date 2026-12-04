@@ -9,6 +9,7 @@ import com.rentify.reservation.exception.FlotteIndisponibleException;
 import feign.FeignException;
 import com.rentify.reservation.domain.Reservation;
 import com.rentify.reservation.domain.StatutReservation;
+import com.rentify.reservation.dto.EstimationResponse;
 import com.rentify.reservation.dto.ModifierDatesRequest;
 import com.rentify.reservation.dto.ReservationRequest;
 import com.rentify.reservation.event.ReservationEventPublisher;
@@ -119,9 +120,43 @@ public class ReservationService {
         return dispo.prixJournalier();
     }
 
-    /** Montant estimé = nombre de jours x prix journalier. */
+    /** Montant estimé = nombre de jours x prix journalier, moins la remise longue durée. */
     private double calculerMontant(double prixJournalier, LocalDate debut, LocalDate fin) {
-        return ChronoUnit.DAYS.between(debut, fin) * prixJournalier;
+        long jours = ChronoUnit.DAYS.between(debut, fin);
+        return arrondir(jours * prixJournalier * (100 - tauxRemise(jours)) / 100.0);
+    }
+
+    /** POINT D'EXCELLENCE - prix dynamique : 10 % dès 7 jours, 15 % dès 14 jours, 20 % dès 30 jours. */
+    static int tauxRemise(long jours) {
+        if (jours >= 30) {
+            return 20;
+        }
+        if (jours >= 14) {
+            return 15;
+        }
+        return jours >= 7 ? 10 : 0;
+    }
+
+    private static double arrondir(double montant) {
+        return Math.round(montant * 100.0) / 100.0;   // 2 décimales
+    }
+
+    /**
+     * GET /estimation : calcule le prix d'une location sans créer de réservation
+     * (400 dates invalides, 503 si Flotte est indisponible).
+     */
+    @Transactional(readOnly = true)
+    public EstimationResponse estimer(Long vehiculeId, LocalDate debut, LocalDate fin) {
+        Reservation.verifierDates(debut, fin);
+        DisponibiliteResponse dispo = flotteClient.verifierDisponibilite(vehiculeId, debut, fin);
+        long jours = ChronoUnit.DAYS.between(debut, fin);
+        double prix = dispo == null ? 0.0 : dispo.prixJournalier();
+        double brut = arrondir(jours * prix);
+        int taux = tauxRemise(jours);
+        double remise = arrondir(brut * taux / 100.0);
+        boolean libre = dispo != null && dispo.disponible()
+                && !repository.existeChevauchement(vehiculeId, StatutReservation.CONFIRMEE, debut, fin, AUCUN);
+        return new EstimationResponse(jours, prix, brut, taux, remise, arrondir(brut - remise), libre);
     }
 
     /** Appel RÉEL au service Utilisateurs : le client doit exister et être actif. */
