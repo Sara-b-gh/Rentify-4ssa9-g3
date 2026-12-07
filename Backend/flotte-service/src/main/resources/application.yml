@@ -6,6 +6,13 @@ spring:
   application:
     name: flotte-service
 
+  # Validation des jetons JWT émis par le realm Keycloak Rentify.
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_URL:http://localhost:8180}/realms/${KEYCLOAK_REALM:rentify}
+
   # Base MySQL (XAMPP) : une base propre à ce service (flotte_db), créée automatiquement
   datasource:
     url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:flotte_db}?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
