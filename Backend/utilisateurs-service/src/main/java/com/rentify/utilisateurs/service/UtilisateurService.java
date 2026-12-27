@@ -7,6 +7,7 @@ import com.rentify.utilisateurs.dto.UtilisateurRequest;
 import com.rentify.utilisateurs.exception.BadRequestException;
 import com.rentify.utilisateurs.exception.ConflictException;
 import com.rentify.utilisateurs.exception.NotFoundException;
+import com.rentify.utilisateurs.event.EvenementPublisher;
 import com.rentify.utilisateurs.keycloak.KeycloakAdminClient;
 import com.rentify.utilisateurs.repository.UtilisateurRepository;
 import org.springframework.stereotype.Service;
@@ -23,10 +24,13 @@ public class UtilisateurService {
 
     private final UtilisateurRepository repository;
     private final KeycloakAdminClient keycloak;
+    private final EvenementPublisher publisher;   // événements RabbitMQ -> emails
 
-    public UtilisateurService(UtilisateurRepository repository, KeycloakAdminClient keycloak) {
+    public UtilisateurService(UtilisateurRepository repository, KeycloakAdminClient keycloak,
+                              EvenementPublisher publisher) {
         this.repository = repository;
         this.keycloak = keycloak;
+        this.publisher = publisher;
     }
 
     @Transactional(readOnly = true)
@@ -66,12 +70,18 @@ public class UtilisateurService {
         u.setEmail(req.email());
         u.setTelephone(req.telephone());
         u.setRole(req.role());
+        Utilisateur saved;
         try {
-            return repository.save(u);
+            saved = repository.save(u);
         } catch (RuntimeException e) {
             keycloak.supprimer(keycloakId);          // pas de compte Keycloak orphelin
             throw e;
         }
+        // Email de bienvenue (l'adresse est dans l'événement : pas d'appel retour vers Utilisateurs)
+        publisher.publier("utilisateur.inscrit", EvenementPublisher.donnees(
+                "utilisateurId", saved.getId(), "nom", saved.getNom(), "prenom", saved.getPrenom(),
+                "email", saved.getEmail(), "role", saved.getRole().name()));
+        return saved;
     }
 
     /** Inscription libre : toujours le rôle CLIENT. */

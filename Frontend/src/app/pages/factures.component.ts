@@ -1,7 +1,8 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ApiService } from '../core/api.service';
-import { Contrat, Facture, Paiement, Reste } from '../core/models';
+import { AuthService } from '../core/auth.service';
+import { Contrat, Facture, Paiement, Reste, ResumeFinancier } from '../core/models';
 import { ToastService } from '../core/toast.service';
 
 /** Facturation : facture d'un contrat clôturé, reste à payer, paiements (un email de facture par paiement). */
@@ -10,8 +11,18 @@ import { ToastService } from '../core/toast.service';
   imports: [FormsModule],
   template: `
     <h1>Factures et paiements</h1>
-    <p class="sous-titre">Service Facturation.</p>
+    <p class="sous-titre">Factures et règlements.</p>
 
+    <!-- Point d'excellence : résumé financier, personnel uniquement -->
+    @if (resume(); as s) {
+      <div class="grille">
+        <div class="carte"><div class="chiffre">{{ s.totalFacture }}</div><div class="libelle">TND facturés ({{ s.nombreFactures }} factures)</div></div>
+        <div class="carte"><div class="chiffre">{{ s.totalEncaisse }}</div><div class="libelle">TND encaissés</div></div>
+        <div class="carte"><div class="chiffre">{{ s.totalImpaye }}</div><div class="libelle">TND impayés ({{ s.facturesImpayees }} factures)</div></div>
+      </div>
+    }
+
+    @if (auth.estPersonnel()) {
     <div class="carte">
       <h2>Nouvelle facture</h2>
       @if (clotures().length === 0) { <p class="vide">Aucun contrat clôturé sans facture.</p> }
@@ -26,6 +37,7 @@ import { ToastService } from '../core/toast.service';
         </form>
       }
     </div>
+    }
 
     <div class="carte">
       <h2>Factures ({{ factures().length }})</h2>
@@ -76,11 +88,13 @@ import { ToastService } from '../core/toast.service';
 export class FacturesComponent implements OnInit {
   private api = inject(ApiService);
   private toast = inject(ToastService);
+  auth = inject(AuthService);
 
   factures = signal<Facture[]>([]);
   clotures = signal<Contrat[]>([]);
   selection = signal<Facture | null>(null);
   reste = signal<Reste | null>(null);
+  resume = signal<ResumeFinancier | null>(null);
   paiements = signal<Paiement[]>([]);
   contratId: number | null = null;
   montant = 0;
@@ -89,6 +103,10 @@ export class FacturesComponent implements OnInit {
   ngOnInit(): void { this.charger(); }
 
   charger(): void {
+    // Rechargé après chaque facture ou paiement
+    if (this.auth.estPersonnel()) {
+      this.api.resumeFinancier().subscribe({ next: (s) => this.resume.set(s), error: () => this.resume.set(null) });
+    }
     this.api.listerFactures().subscribe({
       next: (fs) => {
         this.factures.set(fs);

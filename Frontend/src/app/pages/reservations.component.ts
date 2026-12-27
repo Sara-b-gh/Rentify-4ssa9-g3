@@ -2,7 +2,7 @@ import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ApiService } from '../core/api.service';
 import { AuthService } from '../core/auth.service';
-import { Estimation, Reservation, Vehicule } from '../core/models';
+import { Estimation, Reservation, Utilisateur, Vehicule } from '../core/models';
 import { ToastService } from '../core/toast.service';
 
 /** Réservations : estimation avec remise longue durée (point d'excellence), création, annulation. */
@@ -11,11 +11,19 @@ import { ToastService } from '../core/toast.service';
   imports: [FormsModule],
   template: `
     <h1>Réservations</h1>
-    <p class="sous-titre">Service Réservation. Le client est l'utilisateur connecté.</p>
+    <p class="sous-titre">Estimez, réservez et suivez vos locations.</p>
 
     <div class="carte">
       <h2>Nouvelle réservation</h2>
       <form (ngSubmit)="reserver()">
+        <!-- Le personnel réserve pour un client ; un client réserve pour lui-même -->
+        @if (auth.estPersonnel()) {
+          <label>Client
+            <select name="cli" [(ngModel)]="clientId" required>
+              @for (u of clients(); track u.id) { <option [ngValue]="u.id">{{ u.prenom }} {{ u.nom }}</option> }
+            </select>
+          </label>
+        }
         <label>Véhicule
           <select name="veh" [(ngModel)]="vehiculeId" (change)="estimation.set(null)" required>
             @for (v of vehicules(); track v.id) {
@@ -65,13 +73,15 @@ import { ToastService } from '../core/toast.service';
 })
 export class ReservationsComponent implements OnInit {
   private api = inject(ApiService);
-  private auth = inject(AuthService);
+  auth = inject(AuthService);
   private toast = inject(ToastService);
 
   vehicules = signal<Vehicule[]>([]);
   reservations = signal<Reservation[]>([]);
   estimation = signal<Estimation | null>(null);
   vehiculeId: number | null = null;
+  clients = signal<Utilisateur[]>([]);
+  clientId: number | null = null;
   debut = '';
   fin = '';
 
@@ -80,6 +90,16 @@ export class ReservationsComponent implements OnInit {
       next: (l) => { this.vehicules.set(l); if (l.length) { this.vehiculeId = l[0].id; } },
       error: (e) => this.toast.erreurHttp(e),
     });
+    if (this.auth.estPersonnel()) {
+      this.api.utilisateurs().subscribe({
+        next: (l) => {
+          const clients = l.filter((u) => u.role === 'CLIENT');
+          this.clients.set(clients);
+          this.clientId = clients.length ? clients[0].id : null;
+        },
+        error: (e) => this.toast.erreurHttp(e),
+      });
+    }
     this.charger();
   }
 
@@ -95,9 +115,9 @@ export class ReservationsComponent implements OnInit {
   }
 
   reserver(): void {
-    const client = this.auth.utilisateur();
-    if (!client || !this.vehiculeId) { return; }
-    this.api.creerReservation(client.id, this.vehiculeId, this.debut, this.fin).subscribe({
+    const id = this.auth.estPersonnel() ? this.clientId : this.auth.utilisateur()?.id;
+    if (!id || !this.vehiculeId) { return; }
+    this.api.creerReservation(id, this.vehiculeId, this.debut, this.fin).subscribe({
       next: (r) => { this.toast.succes(`Réservation n° ${r.id} confirmée : un email est envoyé`); this.estimation.set(null); this.charger(); },
       error: (e) => this.toast.erreurHttp(e),
     });

@@ -26,8 +26,11 @@ public class NotificationController {
 
     /** 200 : historique (le plus récent en premier). */
     @GetMapping
-    public List<Notification> lister() {
-        return service.lister();
+    public List<Notification> lister(@RequestHeader(value = "X-Client-Id", required = false) Long client) {
+        // Un client ne voit que les emails qui le concernent
+        return service.lister().stream()
+                .filter(n -> client == null || client.equals(n.getClientId()))
+                .toList();
     }
 
     /** 200 trouvée, 404 introuvable. */

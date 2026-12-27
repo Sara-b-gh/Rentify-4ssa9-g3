@@ -1,6 +1,7 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ApiService } from '../core/api.service';
+import { AuthService } from '../core/auth.service';
 import { Contrat, Reservation } from '../core/models';
 import { ToastService } from '../core/toast.service';
 
@@ -10,8 +11,9 @@ import { ToastService } from '../core/toast.service';
   imports: [FormsModule],
   template: `
     <h1>Contrats</h1>
-    <p class="sous-titre">Service Contrats.</p>
+    <p class="sous-titre">Contrats de location.</p>
 
+    @if (auth.estPersonnel()) {
     <div class="carte">
       <h2>Nouveau contrat</h2>
       @if (confirmees().length === 0) { <p class="vide">Aucune réservation confirmée disponible.</p> }
@@ -29,21 +31,24 @@ import { ToastService } from '../core/toast.service';
         </form>
       }
     </div>
+    }
 
     <div class="carte">
       <h2>Liste ({{ contrats().length }})</h2>
       @if (contrats().length === 0) { <p class="vide">Aucun contrat.</p> }
       @else {
         <table>
-          <thead><tr><th>N°</th><th>Réservation</th><th>Période</th><th>Km départ</th><th>Km retour</th><th>Statut</th><th>Clôture</th></tr></thead>
+          <thead><tr><th>N°</th><th>Réservation</th><th>Période</th><th>Km départ</th><th>Km retour</th><th>Frais de retard</th><th>Statut</th>@if (auth.estPersonnel()) { <th>Clôture</th> }</tr></thead>
           <tbody>
             @for (c of contrats(); track c.id) {
               <tr><td>{{ c.id }}</td><td>{{ c.reservationId }}</td><td>{{ c.dateDebut }} → {{ c.dateFin }}</td>
                   <td>{{ c.kmDepart }}</td><td>{{ c.kmRetour ?? '-' }}</td>
+                  <td>{{ c.fraisRetard ? c.fraisRetard + ' TND' : '-' }}</td>
                   <td><span class="badge" [class.ok]="c.statut === 'CLOTURE'" [class.attente]="c.statut !== 'CLOTURE'">{{ c.statut }}</span></td>
-                  <td>@if (c.statut !== 'CLOTURE') {
+                  @if (auth.estPersonnel()) { <td>@if (c.statut !== 'CLOTURE') {
                     <input class="petit" type="number" [min]="c.kmDepart" placeholder="km retour" #km>
-                    <button class="petit" (click)="cloturer(c.id, +km.value)">Clôturer</button> }</td></tr>
+                    <input class="petit" type="date" title="Date de retour (aujourd’hui par défaut)" #retour>
+                    <button class="petit" (click)="cloturer(c.id, +km.value, retour.value)">Clôturer</button> }</td> }</tr>
             }
           </tbody>
         </table>
@@ -54,6 +59,7 @@ import { ToastService } from '../core/toast.service';
 export class ContratsComponent implements OnInit {
   private api = inject(ApiService);
   private toast = inject(ToastService);
+  auth = inject(AuthService);
 
   contrats = signal<Contrat[]>([]);
   confirmees = signal<Reservation[]>([]);
@@ -88,8 +94,8 @@ export class ContratsComponent implements OnInit {
     });
   }
 
-  cloturer(id: number, kmRetour: number): void {
-    this.api.cloturerContrat(id, kmRetour).subscribe({
+  cloturer(id: number, kmRetour: number, dateRetour: string): void {
+    this.api.cloturerContrat(id, kmRetour, dateRetour).subscribe({
       next: () => { this.toast.succes(`Contrat n° ${id} clôturé : un email est envoyé`); this.charger(); },
       error: (e) => this.toast.erreurHttp(e),
     });

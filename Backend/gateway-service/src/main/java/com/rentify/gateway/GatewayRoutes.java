@@ -50,6 +50,10 @@ public class GatewayRoutes {
             ArrayNode serveurs = mapper.createArrayNode();
             serveurs.addObject().put("url", prefixe).put("description", "Via le Gateway (8080)");
             racine.set("servers", serveurs);
+            // Bouton "Authorize" dans Swagger pour tous les services : le Gateway exige un token
+            racine.withObject("/components/securitySchemes").putObject("bearerAuth")
+                    .put("type", "http").put("scheme", "bearer").put("bearerFormat", "JWT");
+            racine.putArray("security").addObject().putArray("bearerAuth");
             return mapper.writeValueAsString(racine);
         } catch (Exception e) {
             return body;   // pas du JSON (ex. erreur 503) : on renvoie tel quel

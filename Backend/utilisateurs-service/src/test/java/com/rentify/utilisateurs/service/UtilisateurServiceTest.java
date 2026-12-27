@@ -26,6 +26,7 @@ class UtilisateurServiceTest {
 
     @Mock UtilisateurRepository repository;
     @Mock KeycloakAdminClient keycloak;
+    @Mock com.rentify.utilisateurs.event.EvenementPublisher publisher;
     @InjectMocks UtilisateurService service;
 
     private final UtilisateurRequest req =

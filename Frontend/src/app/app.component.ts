@@ -22,10 +22,14 @@ import { ToastService } from './core/toast.service';
         <nav>
           <a routerLink="/" routerLinkActive="actif" [routerLinkActiveOptions]="{ exact: true }">Tableau de bord</a>
           <a routerLink="/vehicules" routerLinkActive="actif">Véhicules</a>
-          <a routerLink="/reservations" routerLinkActive="actif">Réservations</a>
-          <a routerLink="/contrats" routerLinkActive="actif">Contrats</a>
-          <a routerLink="/factures" routerLinkActive="actif">Factures</a>
-          <a routerLink="/notifications" routerLinkActive="actif">Emails</a>
+          <a routerLink="/reservations" routerLinkActive="actif">{{ auth.estPersonnel() ? 'Réservations' : 'Mes réservations' }}</a>
+          <a routerLink="/contrats" routerLinkActive="actif">{{ auth.estPersonnel() ? 'Contrats' : 'Mes contrats' }}</a>
+          <a routerLink="/factures" routerLinkActive="actif">{{ auth.estPersonnel() ? 'Factures' : 'Mes factures' }}</a>
+          @if (auth.estPersonnel()) {
+            <a routerLink="/maintenance" routerLinkActive="actif">Maintenance</a>
+          }
+          <a routerLink="/infractions" routerLinkActive="actif">{{ auth.estPersonnel() ? 'Infractions' : 'Mes infractions' }}</a>
+          <a routerLink="/notifications" routerLinkActive="actif">{{ auth.estPersonnel() ? 'Emails' : 'Mes emails' }}</a>
         </nav>
         <div class="profil">
           <span>{{ auth.utilisateur()?.prenom }} {{ auth.utilisateur()?.nom }}</span>

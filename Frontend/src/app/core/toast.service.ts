@@ -13,6 +13,8 @@ export class ToastService {
   erreurHttp(e: any): void {
     if (e?.status === 0) {
       this.erreur('Gateway injoignable : vérifier que le Gateway (port 8080) est démarré.');
+    } else if (e?.status === 403) {
+      this.erreur('Action non autorisée pour votre rôle.');
     } else {
       this.erreur(e?.error?.message ?? `Erreur ${e?.status ?? ''}`);
     }

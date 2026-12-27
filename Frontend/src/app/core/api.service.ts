@@ -2,7 +2,8 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { API_URL } from './api.config';
 import {
-  Categorie, Contrat, Estimation, Facture, Notification, Paiement, Reservation, Reste,
+  Categorie, Contrat, Estimation, Facture, Identification, Infraction, InfractionSaisie, Intervention,
+  InterventionSaisie, Utilisateur, ResumeFinancier, Notification, Paiement, Reservation, Reste,
   StatsInfractions, StatsMaintenance, Vehicule, VehiculeDisponible
 } from './models';
 
@@ -50,12 +51,14 @@ export class ApiService {
   creerContrat(reservationId: number, kmDepart: number) {
     return this.http.post<Contrat>(`${this.contrats}/contrats`, { reservationId, kmDepart });
   }
-  cloturerContrat(id: number, kmRetour: number) {
-    return this.http.put<Contrat>(`${this.contrats}/contrats/${id}/cloturer`, null,
-      { params: new HttpParams().set('kmRetour', kmRetour) });
+  cloturerContrat(id: number, kmRetour: number, dateRetour?: string) {
+    let params = new HttpParams().set('kmRetour', kmRetour);
+    if (dateRetour) { params = params.set('dateRetour', dateRetour); }
+    return this.http.put<Contrat>(`${this.contrats}/contrats/${id}/cloturer`, null, { params });
   }
 
   // ---------- Facturation ----------
+  resumeFinancier() { return this.http.get<ResumeFinancier>(`${this.facturation}/factures/resume`); }
   listerFactures() { return this.http.get<Facture[]>(`${this.facturation}/factures`); }
   creerFacture(contratId: number) { return this.http.post<Facture>(`${this.facturation}/factures`, { contratId }); }
   reste(factureId: number) { return this.http.get<Reste>(`${this.facturation}/factures/${factureId}/reste`); }
@@ -69,6 +72,36 @@ export class ApiService {
   // ---------- Notification ----------
   listerNotifications() { return this.http.get<Notification[]>(`${this.notifications}/notifications`); }
   renvoyerNotification(id: number) { return this.http.post<Notification>(`${this.notifications}/notifications/${id}/renvoyer`, null); }
+
+  // ---------- Infractions (CRUD + identification du conducteur) ----------
+  listerInfractions() { return this.http.get<Infraction[]>(`${this.infractions}/infractions`); }
+  creerInfraction(i: InfractionSaisie) { return this.http.post<Infraction>(`${this.infractions}/infractions`, i); }
+  modifierInfraction(id: number, i: InfractionSaisie) {
+    return this.http.put<Infraction>(`${this.infractions}/infractions/${id}`, i);
+  }
+  supprimerInfraction(id: number) { return this.http.delete<void>(`${this.infractions}/infractions/${id}`); }
+  identifierConducteur(id: number) {
+    return this.http.post<Identification>(`${this.infractions}/infractions/${id}/identifier`, null);
+  }
+  listerIdentifications() { return this.http.get<Identification[]>(`${this.infractions}/identifications`); }
+
+  // ---------- Maintenance (CRUD + clôture / annulation) ----------
+  listerInterventions() { return this.http.get<Intervention[]>(`${this.maintenance}/interventions`); }
+  creerIntervention(i: InterventionSaisie) { return this.http.post<Intervention>(`${this.maintenance}/interventions`, i); }
+  modifierIntervention(id: number, i: InterventionSaisie) {
+    return this.http.put<Intervention>(`${this.maintenance}/interventions/${id}`, i);
+  }
+  supprimerIntervention(id: number) { return this.http.delete<void>(`${this.maintenance}/interventions/${id}`); }
+  terminerIntervention(id: number, cout: number) {
+    return this.http.put<Intervention>(`${this.maintenance}/interventions/${id}/terminer`, null,
+      { params: new HttpParams().set('cout', cout) });
+  }
+  annulerIntervention(id: number) {
+    return this.http.put<Intervention>(`${this.maintenance}/interventions/${id}/annuler`, null);
+  }
+
+  // ---------- Utilisateurs (choix du technicien) ----------
+  utilisateurs() { return this.http.get<Utilisateur[]>(`${API_URL}/utilisateurs/api/utilisateurs`); }
 
   // ---------- Statistiques (points d'excellence Infractions et Maintenance) ----------
   statsInfractions() { return this.http.get<StatsInfractions>(`${this.infractions}/infractions/statistiques`); }

@@ -1,12 +1,11 @@
 # utilisateurs-service — Microservice Utilisateurs (Rentify)
 
-Responsable : toute l'équipe
+Responsable : Membre 6
 
 Contexte DDD : Utilisateurs sécurisés par Keycloak (comptes, rôles, permis de conduire) — classe centrale référencée par ID
 
 - Port : **8087**
 - Base MySQL : **utilisateurs_db** (créée automatiquement)
-- Sécurité : **Keycloak** (voir GUIDE_KEYCLOAK.md) — token JWT obligatoire sauf endpoints publics
 - Identifiants : tous de type `Long` (auto-incrément)
 - Références vers les autres services : **par identifiant uniquement** (aucune classe partagée)
 - Swagger UI : http://localhost:8087/swagger-ui.html

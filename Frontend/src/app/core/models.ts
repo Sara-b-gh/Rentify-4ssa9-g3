@@ -27,10 +27,16 @@ export interface Estimation {
 export interface Contrat {
   id: number; reservationId: number; clientId: number; vehiculeId: number; dateDebut: string;
   dateFin: string; kmDepart: number; kmRetour: number | null; statut: string;
+  dateRetour?: string | null; fraisRetard?: number | null;
 }
 
 export interface Facture {
   id: number; contratId: number; clientId: number; montantTotal: number; dateEmission: string; statut: string;
+}
+
+/** Point d'excellence Facturation : GET /api/factures/resume. */
+export interface ResumeFinancier {
+  nombreFactures: number; totalFacture: number; totalEncaisse: number; totalImpaye: number; facturesImpayees: number;
 }
 
 export interface Reste { factureId: number; montantTotal: number; totalPaye: number; reste: number; }
@@ -43,6 +49,21 @@ export interface Notification {
 }
 
 export interface Utilisateur { id: number; nom: string; prenom: string; email: string; role: string; }
+
+export interface Infraction {
+  id: number; immatriculation: string; dateHeure: string; lieu: string; montant: number; statut: string;
+}
+
+export interface Identification { id: number; infractionId: number; contratId: number; conducteurId: number; }
+
+export interface Intervention {
+  id: number; vehiculeId: number; technicienId: number; type: string;
+  dateDebut: string; dateFin: string; cout: number | null; statut: string;
+}
+
+/** Données saisies dans les formulaires (sans id ni champs calculés). */
+export type InfractionSaisie = Omit<Infraction, 'id' | 'statut'>;
+export type InterventionSaisie = Omit<Intervention, 'id' | 'cout' | 'statut'>;
 
 /** Point d'excellence Infractions : GET /api/infractions/statistiques. */
 export interface StatsInfractions {

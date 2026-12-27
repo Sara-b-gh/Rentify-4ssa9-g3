@@ -1,6 +1,7 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ApiService } from '../core/api.service';
+import { AuthService } from '../core/auth.service';
 import { Categorie, Vehicule, VehiculeDisponible } from '../core/models';
 import { ToastService } from '../core/toast.service';
 
@@ -10,7 +11,7 @@ import { ToastService } from '../core/toast.service';
   imports: [FormsModule],
   template: `
     <h1>Véhicules</h1>
-    <p class="sous-titre">Service Flotte.</p>
+    <p class="sous-titre">Catalogue et disponibilités.</p>
 
     <div class="carte">
       <h2>Rechercher les véhicules disponibles</h2>
@@ -58,6 +59,8 @@ import { ToastService } from '../core/toast.service';
       }
     </div>
 
+    <!-- Gestion du catalogue : administrateur uniquement -->
+    @if (auth.estAdmin()) {
     <div class="grille">
       <div class="carte">
         <h2>Ajouter une catégorie</h2>
@@ -84,11 +87,13 @@ import { ToastService } from '../core/toast.service';
         <p class="astuce">Un email est envoyé à l'administrateur à chaque ajout.</p>
       </div>
     </div>
+    }
   `,
 })
 export class VehiculesComponent implements OnInit {
   private api = inject(ApiService);
   private toast = inject(ToastService);
+  auth = inject(AuthService);
 
   vehicules = signal<Vehicule[]>([]);
   categories = signal<Categorie[]>([]);

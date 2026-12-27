@@ -5,16 +5,12 @@ server:
 spring:
   application:
     name: gateway-service
-  cloud:
-    gateway:
-      # CORS : autorise le frontend Angular (http://localhost:4200) à appeler le Gateway depuis le navigateur
-      globalcors:
-        cors-configurations:
-          '[/**]':
-            allowedOriginPatterns: "http://localhost:*"
-            allowedMethods: "*"
-            allowedHeaders: "*"
-            maxAge: 3600
+  # Validation des tokens JWT émis par le realm Keycloak "rentify" (CORS : voir SecurityConfig)
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_URL:http://localhost:8180}/realms/${KEYCLOAK_REALM:rentify}
 
 # Où se trouve chaque microservice (adresses directes ; le profil "eureka" les remplace par lb://nom)
 rentify:

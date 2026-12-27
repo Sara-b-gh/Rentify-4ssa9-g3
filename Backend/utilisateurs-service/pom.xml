@@ -38,10 +38,21 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-validation</artifactId>
         </dependency>
+        <!-- RabbitMQ : publication des événements métier (emails via Notification) -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-amqp</artifactId>
+        </dependency>
         <!-- /actuator/health -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-actuator</artifactId>
+        </dependency>
+        <!-- Eureka Client (chapitre 4) : enregistrement + découverte par nom logique.
+             Inactif par défaut (EUREKA_ENABLED=false) ; actif avec le profil Spring "eureka". -->
+        <dependency>
+            <groupId>org.springframework.cloud</groupId>
+            <artifactId>spring-cloud-starter-netflix-eureka-client</artifactId>
         </dependency>
         <!-- Swagger UI : http://localhost:8087/swagger-ui.html -->
         <dependency>
