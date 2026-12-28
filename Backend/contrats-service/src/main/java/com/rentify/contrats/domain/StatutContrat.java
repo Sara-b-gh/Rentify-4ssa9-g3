@@ -1,6 +1,6 @@
 package com.rentify.contrats.domain;
 
+/** État d'un contrat. */
 public enum StatutContrat {
-    OUVERT,
-    CLOTURE
+    EN_COURS, CLOTURE
 }

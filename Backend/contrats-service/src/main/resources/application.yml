@@ -1,40 +1,74 @@
+# ===== Configuration du microservice Contrats =====
 server:
-  port: 8083            # à adapter : un port différent par microservice
+  port: 8083
 
 spring:
-  profiles:
-    active: local       # « local » = faux services Réservation/Utilisateurs (enlever quand les vrais tournent)
   application:
     name: contrats-service
-  config:
-    import: "optional:configserver:"   # le service démarre même sans Config Server
+
+  # Base MySQL (XAMPP) : une base propre à ce service (contrats_db), créée automatiquement
   datasource:
-    url: jdbc:mysql://localhost:3306/contrats_db?createDatabaseIfNotExist=true
-    username: root
-    password:
+    url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:contrats_db}?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+    username: ${DB_USER:root}
+    password: ${DB_PASSWORD:}
+
   jpa:
     hibernate:
-      ddl-auto: update
+      ddl-auto: update        # crée / met à jour les tables automatiquement
     open-in-view: false
+  # RabbitMQ : bus d'événements (Notification envoie les emails)
   rabbitmq:
-    host: localhost
-    port: 5672
-    username: guest
-    password: guest
+    host: ${RABBIT_HOST:localhost}
+    port: ${RABBIT_PORT:5672}
+    username: ${RABBIT_USER:guest}
+    password: ${RABBIT_PASSWORD:guest}
+    connection-timeout: 2000   # ms : échec rapide si RabbitMQ est arrêté
+  cloud:
+    openfeign:
+      client:
+        config:
+          default:
+            connectTimeout: 2000   # ms
+            readTimeout: 3000      # ms
 
-eureka:
-  client:
-    enabled: false      # mettre true quand Eureka sera lancé
-
-# URLs directes des services appelés (utiles tant qu'Eureka n'est pas actif)
-clients:
+# Appels vers les autres microservices (adresses directes ; Eureka viendra à l'intégration)
+rentify:
+  events:
+    exchange: rentify.events
+    enabled: ${RABBIT_ENABLED:false}   # true : publie vraiment les événements sur RabbitMQ
   reservation:
-    url: http://localhost:8082
+    url: ${RESERVATION_URL:http://localhost:8082}
   utilisateurs:
-    url: http://localhost:8087
+    url: ${UTILISATEURS_URL:http://localhost:8087}
 
 management:
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: always
+  health:
+    rabbit:
+      enabled: ${RABBIT_ENABLED:false}   # /health reste UP si RabbitMQ est arrêté
+
+# ===== Service Discovery (chapitre 4) : Eureka Client =====
+# Inactif par défaut ; activé par le profil "eureka" (voir application-eureka.yml).
+eureka:
+  client:
+    enabled: ${EUREKA_ENABLED:false}
+    register-with-eureka: true
+    fetch-registry: true
+    healthcheck:
+      enabled: true            # le statut de /actuator/health est publié dans Eureka
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka}
+  instance:
+    prefer-ip-address: true
+
+# Visible dans /actuator/info et dans le dashboard Eureka
+info:
+  app:
+    name: contrats-service
+    description: Rentify - microservice contrats

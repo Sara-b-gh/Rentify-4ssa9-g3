@@ -1,15 +1,11 @@
 package com.rentify.contrats.client;
 
-import com.rentify.contrats.dto.ReservationDto;
 import org.springframework.cloud.openfeign.FeignClient;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.*;
 
-
-/** Appel SYNCHRONE : la réservation est-elle valide ? */
-@FeignClient(name = "reservation-service", url = "${clients.reservation.url:}")
+/** Appel synchrone (OpenFeign) vers le service reservation-service. */
+@FeignClient(name = "reservation-service", url = "${rentify.reservation.url}")
 public interface ReservationClient {
-
     @GetMapping("/api/reservations/{id}")
-    ReservationDto getReservation(@PathVariable("id") Long id);
+    ReservationDto trouver(@PathVariable("id") Long id);
 }

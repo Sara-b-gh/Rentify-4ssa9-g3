@@ -1,97 +1,81 @@
 package com.rentify.contrats.domain;
 
-import jakarta.persistence.CascadeType;
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.FetchType;
-import jakarta.persistence.Enumerated;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.OneToMany;
-import jakarta.persistence.Table;
-import lombok.Getter;
-import lombok.NoArgsConstructor;
-import lombok.Setter;
-import org.hibernate.annotations.Fetch;
-import org.hibernate.annotations.FetchMode;
+import jakarta.persistence.*;
+import java.time.*;
 
-import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.List;
-
-/**
- * Contrat de location. reservationId, vehiculeId et clientId sont des liens PAR IDENTIFIANT
- * vers les autres microservices (pas de clé étrangère).
- */
+/** Contrat de location issu d'une réservation. */
 @Entity
-@Table(name = "contrat")
-@Getter
-@Setter
-@NoArgsConstructor
+@Table(name = "contrats")
 public class Contrat {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(nullable = false)
+    @Column(nullable = false, unique = true)
     private Long reservationId;
+
+    @Column(nullable = false)
+    private Long clientId;
 
     @Column(nullable = false)
     private Long vehiculeId;
 
     @Column(nullable = false)
-    private String clientId;
+    private LocalDate dateDebut;
 
     @Column(nullable = false)
-    private LocalDateTime dateDebut;
+    private LocalDate dateFin;
 
     @Column(nullable = false)
-    private LocalDateTime dateFinPrevue;
+    private Integer kmDepart;
 
-    /** Vide tant que le contrat n'est pas clôturé. */
-    private LocalDateTime dateRetourReelle;
+    @Column
+    private Integer kmRetour;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
-    private StatutContrat statut = StatutContrat.OUVERT;
+    @Column
+    private StatutContrat statut = StatutContrat.EN_COURS;
 
-    @OneToMany(cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
-    @Fetch(FetchMode.SUBSELECT)
-    @JoinColumn(name = "contrat_id")
-    private List<Conducteur> conducteurs = new ArrayList<>();
+    /** Date réelle de retour du véhicule (renseignée à la clôture). */
+    @Column
+    private LocalDate dateRetour;
 
-    @OneToMany(cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
-    @Fetch(FetchMode.SUBSELECT)
-    @JoinColumn(name = "contrat_id")
-    private List<EtatDesLieux> etatsDesLieux = new ArrayList<>();
+    /** Point d'excellence Contrats : frais de retard calculés à la clôture (TND). */
+    @Column
+    private Double fraisRetard;
 
-    /** Le contrat est actif à cette date/heure si elle est entre le début et la fin (réelle si clôturé, sinon prévue). */
+    public LocalDate getDateRetour() { return dateRetour; }
+    public void setDateRetour(LocalDate dateRetour) { this.dateRetour = dateRetour; }
+    public Double getFraisRetard() { return fraisRetard; }
+    public void setFraisRetard(Double fraisRetard) { this.fraisRetard = fraisRetard; }
+
+    public Contrat() {
+    }
+
+    public Long getId() { return id; }
+    public void setId(Long id) { this.id = id; }
+
+    public Long getReservationId() { return reservationId; }
+    public void setReservationId(Long reservationId) { this.reservationId = reservationId; }
+    public Long getClientId() { return clientId; }
+    public void setClientId(Long clientId) { this.clientId = clientId; }
+    public Long getVehiculeId() { return vehiculeId; }
+    public void setVehiculeId(Long vehiculeId) { this.vehiculeId = vehiculeId; }
+    public LocalDate getDateDebut() { return dateDebut; }
+    public void setDateDebut(LocalDate dateDebut) { this.dateDebut = dateDebut; }
+    public LocalDate getDateFin() { return dateFin; }
+    public void setDateFin(LocalDate dateFin) { this.dateFin = dateFin; }
+    public Integer getKmDepart() { return kmDepart; }
+    public void setKmDepart(Integer kmDepart) { this.kmDepart = kmDepart; }
+    public Integer getKmRetour() { return kmRetour; }
+    public void setKmRetour(Integer kmRetour) { this.kmRetour = kmRetour; }
+    public StatutContrat getStatut() { return statut; }
+    public void setStatut(StatutContrat statut) { this.statut = statut; }
+
+    /** Le contrat est-il actif à cette date/heure ? */
     public boolean estActifA(LocalDateTime dateHeure) {
-        LocalDateTime fin = (dateRetourReelle != null) ? dateRetourReelle : dateFinPrevue;
-        return !dateHeure.isBefore(dateDebut) && !dateHeure.isAfter(fin);
-    }
-
-    public void ouvrir(EtatDesLieux etatDepart) {
-        etatDepart.setType(TypeEtat.DEPART);
-        etatsDesLieux.add(etatDepart);
-        statut = StatutContrat.OUVERT;
-    }
-
-    public void ajouterConducteur(Conducteur conducteur) {
-        conducteurs.add(conducteur);
-    }
-
-    public void cloturer(EtatDesLieux etatRetour, LocalDateTime dateRetour) {
-        if (statut == StatutContrat.CLOTURE) {
-            throw new IllegalStateException("Le contrat est déjà clôturé");
-        }
-        etatRetour.setType(TypeEtat.RETOUR);
-        etatsDesLieux.add(etatRetour);
-        dateRetourReelle = dateRetour;
-        statut = StatutContrat.CLOTURE;
+        LocalDate jour = dateHeure.toLocalDate();
+        return statut == StatutContrat.EN_COURS && !jour.isBefore(dateDebut) && !jour.isAfter(dateFin);
     }
 }

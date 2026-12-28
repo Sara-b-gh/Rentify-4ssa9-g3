@@ -1,184 +1,133 @@
 package com.rentify.contrats.service;
 
-import com.rentify.contrats.client.ReservationClient;
-import com.rentify.contrats.client.UtilisateursClient;
-import com.rentify.contrats.domain.Conducteur;
-import com.rentify.contrats.domain.Contrat;
-import com.rentify.contrats.domain.EtatDesLieux;
-import com.rentify.contrats.domain.StatutContrat;
-import com.rentify.contrats.domain.TypeEtat;
-import com.rentify.contrats.dto.ConducteurRequest;
-import com.rentify.contrats.dto.EtatDesLieuxRequest;
-import com.rentify.contrats.dto.OuvrirContratRequest;
-import com.rentify.contrats.dto.ReservationDto;
-import com.rentify.contrats.dto.UtilisateurDto;
-import com.rentify.contrats.event.ContratCloture;
-import com.rentify.contrats.event.ContratEventPublisher;
-import com.rentify.contrats.event.ContratOuvert;
-import com.rentify.contrats.exception.ContratNotFoundException;
-import com.rentify.contrats.exception.ServiceIndisponibleException;
-import com.rentify.contrats.repository.ContratRepository;
-import feign.FeignException;
+import com.rentify.contrats.domain.*;
+import com.rentify.contrats.dto.*;
+import com.rentify.contrats.exception.*;
+import com.rentify.contrats.repository.*;
+import com.rentify.contrats.client.*;
+import com.rentify.contrats.event.EvenementPublisher;
+import java.time.temporal.ChronoUnit;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDateTime;
-import java.util.List;
+import java.time.*;
+import java.util.*;
 
+/** Logique métier : Contrat de location issu d'une réservation. */
 @Service
 public class ContratService {
 
+    /** Tarif appliqué par jour de retard (modifiable : rentify.contrats.frais-retard-par-jour). */
+    @Value("${rentify.contrats.frais-retard-par-jour:100}")
+    private double fraisParJour = 100;
+
     private final ContratRepository repository;
     private final ReservationClient reservationClient;
-    private final UtilisateursClient utilisateursClient;
-    private final ContratEventPublisher eventPublisher;
+    private final EvenementPublisher publisher;   // événements RabbitMQ -> emails
 
-    public ContratService(ContratRepository repository,
-                          ReservationClient reservationClient,
-                          UtilisateursClient utilisateursClient,
-                          ContratEventPublisher eventPublisher) {
+    public ContratService(ContratRepository repository, ReservationClient reservationClient,
+                          EvenementPublisher publisher) {
         this.repository = repository;
         this.reservationClient = reservationClient;
-        this.utilisateursClient = utilisateursClient;
-        this.eventPublisher = eventPublisher;
-    }
-
-    /**
-     * Ouvrir un contrat à partir d'une réservation.
-     * 404 : réservation inconnue | 409 : réservation non confirmée ou véhicule déjà en contrat
-     * 503 : service Réservation indisponible.
-     */
-    @Transactional
-    public Contrat ouvrir(OuvrirContratRequest request) {
-        // 1. Appel SYNCHRONE au service Réservation
-        ReservationDto reservation = lireReservation(request.reservationId());
-
-        // 2. Règles métier
-        if (!"CONFIRMEE".equals(reservation.statut())) {
-            throw new IllegalStateException(
-                    "La réservation " + reservation.id() + " n'est pas confirmée (statut : " + reservation.statut() + ")");
-        }
-        if (repository.existsByVehiculeIdAndStatut(reservation.vehiculeId(), StatutContrat.OUVERT)) {
-            throw new IllegalStateException(
-                    "Le véhicule " + reservation.vehiculeId() + " a déjà un contrat ouvert");
-        }
-
-        // 3. Création du contrat avec l'état des lieux de DÉPART
-        Contrat contrat = new Contrat();
-        contrat.setReservationId(reservation.id());
-        contrat.setVehiculeId(reservation.vehiculeId());
-        contrat.setClientId(reservation.clientId());
-        contrat.setDateDebut(reservation.dateDebut());
-        contrat.setDateFinPrevue(reservation.dateFin());
-        contrat.ouvrir(versEtat(request.etatDepart()));
-        Contrat sauvegarde = repository.save(contrat);
-
-        // 4. Événement ASYNCHRONE : Flotte passera le véhicule « en location »
-        eventPublisher.publierOuvert(new ContratOuvert(
-                sauvegarde.getId(), sauvegarde.getVehiculeId(),
-                sauvegarde.getDateDebut(), sauvegarde.getDateFinPrevue()));
-        return sauvegarde;
+        this.publisher = publisher;
     }
 
     @Transactional(readOnly = true)
-    public Contrat get(Long id) {
+    public List<Contrat> lister() {
+        return repository.findAll();
+    }
+
+    @Transactional(readOnly = true)
+    public Contrat trouver(Long id) {
         return repository.findById(id)
-                .orElseThrow(() -> new ContratNotFoundException("Contrat introuvable : " + id));
+                .orElseThrow(() -> new NotFoundException("Contrat introuvable : " + id));
     }
 
-    @Transactional(readOnly = true)
-    public List<Contrat> parClient(String clientId) {
-        return repository.findByClientId(clientId);
-    }
 
-    /** Utilisé par le service Infractions : contrat actif pour un véhicule à une date/heure. */
-    @Transactional(readOnly = true)
-    public Contrat actif(Long vehiculeId, LocalDateTime dateHeure) {
-        return repository.findActif(vehiculeId, dateHeure)
-                .orElseThrow(() -> new ContratNotFoundException(
-                        "Aucun contrat actif pour le véhicule " + vehiculeId + " à " + dateHeure));
-    }
-
-    /**
-     * Ajouter un conducteur : 404 contrat inconnu | 400 permis invalide / utilisateur inconnu
-     * 409 contrat clôturé | 503 service Utilisateurs indisponible.
-     */
     @Transactional
-    public Contrat ajouterConducteur(Long contratId, ConducteurRequest request) {
-        Contrat contrat = get(contratId);
-        if (contrat.getStatut() == StatutContrat.CLOTURE) {
-            throw new IllegalStateException("Le contrat " + contratId + " est clôturé");
+    public Contrat creer(ContratRequest req) {
+        verifier(req, null);
+        Contrat e = new Contrat();
+        appliquer(e, req);
+        // Appel RÉEL au service Réservation : le contrat reprend client, véhicule et dates de la réservation
+        ReservationDto r = AppelDistant.appeler("reservation-service", "Réservation",
+                () -> reservationClient.trouver(req.reservationId()));
+        if (!"CONFIRMEE".equals(r.statut())) {
+            throw new ConflictException("La réservation n'est pas confirmée (statut : " + r.statut() + ")");
         }
-
-        // Appel SYNCHRONE au service Utilisateurs : le permis est-il valide ?
-        UtilisateurDto utilisateur = lireUtilisateur(request.userId());
-        if (!utilisateur.actif() || !utilisateur.permisValide()) {
-            throw new IllegalArgumentException(
-                    "Le permis de l'utilisateur " + request.userId() + " n'est pas valide");
-        }
-
-        Conducteur conducteur = new Conducteur();
-        conducteur.setUserId(request.userId());
-        conducteur.setNumeroPermis(request.numeroPermis());
-        conducteur.setPrincipal(contrat.getConducteurs().isEmpty()); // le premier est le conducteur principal
-        contrat.ajouterConducteur(conducteur);
-        return repository.save(contrat);
+        e.setClientId(r.clientId());
+        e.setVehiculeId(r.vehiculeId());
+        e.setDateDebut(r.dateDebut());
+        e.setDateFin(r.dateFin());
+        Contrat saved = repository.save(e);
+        // Email au client : contrat de location créé
+        publisher.publier("contrat.cree", EvenementPublisher.donnees(
+                "contratId", saved.getId(), "reservationId", saved.getReservationId(),
+                "clientId", saved.getClientId(), "vehiculeId", saved.getVehiculeId(),
+                "dateDebut", String.valueOf(saved.getDateDebut()), "dateFin", String.valueOf(saved.getDateFin()),
+                "kmDepart", saved.getKmDepart()));
+        return saved;
     }
 
-    /** Clôturer : 404 contrat inconnu | 409 déjà clôturé | 400 kilométrage de retour incohérent. */
     @Transactional
-    public Contrat cloturer(Long contratId, EtatDesLieuxRequest etatRetour) {
-        Contrat contrat = get(contratId);
-        int kmDepart = contrat.getEtatsDesLieux().stream()
-                .filter(e -> e.getType() == TypeEtat.DEPART)
-                .mapToInt(EtatDesLieux::getKilometrage)
-                .findFirst().orElse(0);
-        if (contrat.getStatut() == StatutContrat.CLOTURE) {
-            throw new IllegalStateException("Le contrat " + contratId + " est déjà clôturé");
-        }
-        if (etatRetour.kilometrage() < kmDepart) {
-            throw new IllegalArgumentException(
-                    "Le kilométrage de retour (" + etatRetour.kilometrage()
-                            + ") ne peut pas être inférieur au départ (" + kmDepart + ")");
-        }
-
-        contrat.cloturer(versEtat(etatRetour), LocalDateTime.now());
-        Contrat sauvegarde = repository.save(contrat);
-
-        // Événement ASYNCHRONE : Flotte (véhicule disponible), Maintenance (kilométrage), Facturation
-        eventPublisher.publierCloture(new ContratCloture(
-                sauvegarde.getId(), sauvegarde.getVehiculeId(), sauvegarde.getDateDebut(),
-                sauvegarde.getDateRetourReelle(), kmDepart, etatRetour.kilometrage()));
-        return sauvegarde;
+    public void supprimer(Long id) {
+        repository.delete(trouver(id));
     }
 
-    // ---------- méthodes privées ----------
-
-    private EtatDesLieux versEtat(EtatDesLieuxRequest r) {
-        EtatDesLieux etat = new EtatDesLieux();
-        etat.setKilometrage(r.kilometrage());
-        etat.setCarburant(r.carburant());
-        etat.setDommages(r.dommages());
-        return etat;
+    private void appliquer(Contrat e, ContratRequest req) {
+        e.setReservationId(req.reservationId());
+        e.setKmDepart(req.kmDepart());
     }
 
-    private ReservationDto lireReservation(Long id) {
-        try {
-            return reservationClient.getReservation(id);
-        } catch (FeignException.NotFound e) {
-            throw new ContratNotFoundException("Réservation introuvable : " + id);
-        } catch (FeignException e) {
-            throw new ServiceIndisponibleException("Service Réservation indisponible, réessayez plus tard");
+    /** Règles métier (400 / 404 / 409). "courant" vaut null à la création. */
+    private void verifier(ContratRequest req, Contrat courant) {
+        if (repository.existsByReservationId(req.reservationId())) {
+            throw new ConflictException("Un contrat existe déjà pour la réservation " + req.reservationId());
         }
     }
 
-    private UtilisateurDto lireUtilisateur(String id) {
-        try {
-            return utilisateursClient.getUtilisateur(id);
-        } catch (FeignException.NotFound e) {
-            throw new IllegalArgumentException("Utilisateur introuvable : " + id);
-        } catch (FeignException e) {
-            throw new ServiceIndisponibleException("Service Utilisateurs indisponible, réessayez plus tard");
+    /** Clôture : enregistre le kilométrage de retour. */
+    @Transactional
+    public Contrat cloturer(Long id, Integer kmRetour) {
+        return cloturer(id, kmRetour, null);        // sans date : retour aujourd'hui
+    }
+
+    /** Clôture avec la date réelle de retour ; chaque jour après la date de fin est facturé. */
+    @Transactional
+    public Contrat cloturer(Long id, Integer kmRetour, LocalDate dateRetour) {
+        Contrat c = trouver(id);
+        if (c.getStatut() != StatutContrat.EN_COURS) {
+            throw new ConflictException("Le contrat est déjà clôturé");
         }
+        if (kmRetour == null || kmRetour < c.getKmDepart()) {
+            throw new BadRequestException("Le kilométrage de retour doit être supérieur ou égal au kilométrage de départ");
+        }
+        if (dateRetour != null && c.getDateDebut() != null && dateRetour.isBefore(c.getDateDebut())) {
+            throw new BadRequestException("La date de retour ne peut pas précéder le début du contrat");
+        }
+        LocalDate retour = dateRetour != null ? dateRetour : LocalDate.now();
+        long joursRetard = c.getDateFin() == null ? 0 : Math.max(0, ChronoUnit.DAYS.between(c.getDateFin(), retour));
+        c.setDateRetour(retour);
+        c.setFraisRetard(joursRetard * fraisParJour);
+        c.setKmRetour(kmRetour);
+        c.setStatut(StatutContrat.CLOTURE);
+        Contrat saved = repository.save(c);
+        // Email au client : récapitulatif de fin de location
+        publisher.publier("contrat.cloture", EvenementPublisher.donnees(
+                "contratId", saved.getId(), "clientId", saved.getClientId(), "vehiculeId", saved.getVehiculeId(),
+                "dateDebut", String.valueOf(saved.getDateDebut()), "dateFin", String.valueOf(saved.getDateFin()),
+                "kmDepart", saved.getKmDepart(), "kmRetour", saved.getKmRetour(),
+                "distance", saved.getKmRetour() - saved.getKmDepart()));
+        return saved;
+    }
+
+    /** Contrat couvrant ce véhicule à cette date/heure (utilisé par le service Infractions). */
+    @Transactional(readOnly = true)
+    public Contrat contratPour(Long vehiculeId, LocalDateTime dateHeure) {
+        LocalDate jour = dateHeure.toLocalDate();
+        return repository.findByVehiculeIdAndDateDebutLessThanEqualAndDateFinGreaterThanEqual(vehiculeId, jour, jour)
+                .stream().findFirst()
+                .orElseThrow(() -> new NotFoundException("Aucun contrat pour le véhicule " + vehiculeId + " à cette date"));
     }
 }

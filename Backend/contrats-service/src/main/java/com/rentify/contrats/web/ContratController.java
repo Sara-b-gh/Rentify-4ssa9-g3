@@ -1,26 +1,18 @@
 package com.rentify.contrats.web;
 
-import com.rentify.contrats.dto.ConducteurRequest;
-import com.rentify.contrats.dto.ContratResponse;
-import com.rentify.contrats.dto.EtatDesLieuxRequest;
-import com.rentify.contrats.dto.OuvrirContratRequest;
+import com.rentify.contrats.domain.*;
+import com.rentify.contrats.dto.*;
 import com.rentify.contrats.service.ContratService;
 import jakarta.validation.Valid;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
-import java.time.LocalDateTime;
-import java.util.List;
+import java.time.*;
+import java.util.*;
 
-/** API REST du microservice Contrats. Rôles (Keycloak) : AGENT/ADMIN pour ouvrir et clôturer (401/403). */
+/** API REST : Contrat de location issu d'une réservation. */
 @RestController
 @RequestMapping("/api/contrats")
 public class ContratController {
@@ -31,42 +23,56 @@ public class ContratController {
         this.service = service;
     }
 
-    /** Ouvrir un contrat : 201, 400, 404, 409. */
-    @PostMapping
-    public ResponseEntity<ContratResponse> ouvrir(@Valid @RequestBody OuvrirContratRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(ContratResponse.from(service.ouvrir(request)));
-    }
-
-    /** Contrat actif à une date/heure (appel interne, utilisé par Infractions) : 200, 404. */
-    @GetMapping("/actif")
-    public ContratResponse actif(@RequestParam Long vehiculeId,
-                                 @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime dateHeure) {
-        return ContratResponse.from(service.actif(vehiculeId, dateHeure));
-    }
-
-    /** Détail d'un contrat : 200, 404. */
-    @GetMapping("/{id}")
-    public ContratResponse get(@PathVariable Long id) {
-        return ContratResponse.from(service.get(id));
-    }
-
-    /** Contrats d'un client : 200. */
+    /** 200 : liste complète. */
     @GetMapping
-    public List<ContratResponse> parClient(@RequestParam String clientId) {
-        return service.parClient(clientId).stream().map(ContratResponse::from).toList();
+    public List<Contrat> lister(@RequestHeader(value = "X-Client-Id", required = false) Long client) {
+        // Un client ne reçoit que ses propres éléments
+        return service.lister().stream()
+                .filter(x -> client == null || client.equals(x.getClientId()))
+                .toList();
     }
 
-    /** Ajouter un conducteur : 201, 400, 404. */
-    @PostMapping("/{id}/conducteurs")
-    public ResponseEntity<ContratResponse> ajouterConducteur(@PathVariable Long id,
-                                                             @Valid @RequestBody ConducteurRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED)
-                .body(ContratResponse.from(service.ajouterConducteur(id, request)));
+    /** 200 trouvé, 404 introuvable. */
+    @GetMapping("/{id}")
+    public Contrat trouver(@PathVariable Long id,
+            @RequestHeader(value = "X-Client-Id", required = false) Long client) {
+        verifierProprietaire(client, service.trouver(id).getClientId());
+        return service.trouver(id);
     }
 
-    /** Clôturer le contrat (retour du véhicule) : 200, 404, 409. */
-    @PostMapping("/{id}/retour")
-    public ContratResponse cloturer(@PathVariable Long id, @Valid @RequestBody EtatDesLieuxRequest etatRetour) {
-        return ContratResponse.from(service.cloturer(id, etatRetour));
+
+    /** 201 créé, 400 données invalides, 404 référence introuvable, 409 conflit, 503 service distant indisponible. */
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    public Contrat creer(@Valid @RequestBody ContratRequest req) {
+        return service.creer(req);
+    }
+
+    /** 204 supprimé, 404 introuvable. */
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void supprimer(@PathVariable Long id) {
+        service.supprimer(id);
+    }
+
+    /** 200 clôturé, 400 kilométrage incorrect, 404, 409 déjà clôturé. */
+    @PutMapping("/{id}/cloturer")
+    public Contrat cloturer(@PathVariable Long id, @RequestParam Integer kmRetour,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateRetour) {
+        return service.cloturer(id, kmRetour, dateRetour);
+    }
+
+    /** Contrat du véhicule à une date/heure donnée : 200 ou 404 (appelé par le service Infractions). */
+    @GetMapping("/actif")
+    public Contrat actif(@RequestParam Long vehiculeId,
+                         @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime dateHeure) {
+        return service.contratPour(vehiculeId, dateHeure);
+    }
+
+    /** Un client n'accède qu'à SES données (en-tête posé par le Gateway ; absent = personnel ou appel interne). */
+    private void verifierProprietaire(Long client, Long proprietaire) {
+        if (client != null && !client.equals(proprietaire)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Accès refusé");
+        }
     }
 }

@@ -1,22 +1,11 @@
 package com.rentify.contrats.domain;
 
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
-import jakarta.persistence.Table;
-import lombok.Getter;
-import lombok.NoArgsConstructor;
-import lombok.Setter;
+import jakarta.persistence.*;
+import java.time.*;
 
-
-/** Personne autorisée à conduire pendant le contrat. userId = identifiant Keycloak (lien par identifiant). */
+/** Conducteur autorisé d'un contrat (un seul principal). */
 @Entity
-@Table(name = "conducteur")
-@Getter
-@Setter
-@NoArgsConstructor
+@Table(name = "conducteurs")
 public class Conducteur {
 
     @Id
@@ -24,11 +13,29 @@ public class Conducteur {
     private Long id;
 
     @Column(nullable = false)
-    private String userId;
+    private Long contratId;
 
-    /** Copie figée du numéro de permis au moment du contrat. */
+    @Column(nullable = false)
+    private Long userId;
+
     @Column(nullable = false)
     private String numeroPermis;
 
-    private boolean principal;
+    @Column(nullable = false)
+    private Boolean principal;
+
+    public Conducteur() {
+    }
+
+    public Long getId() { return id; }
+    public void setId(Long id) { this.id = id; }
+
+    public Long getContratId() { return contratId; }
+    public void setContratId(Long contratId) { this.contratId = contratId; }
+    public Long getUserId() { return userId; }
+    public void setUserId(Long userId) { this.userId = userId; }
+    public String getNumeroPermis() { return numeroPermis; }
+    public void setNumeroPermis(String numeroPermis) { this.numeroPermis = numeroPermis; }
+    public Boolean getPrincipal() { return principal; }
+    public void setPrincipal(Boolean principal) { this.principal = principal; }
 }
