@@ -1,16 +1,13 @@
 package com.rentify.infractions.repository;
 
-import com.rentify.infractions.domain.Infraction;
-import com.rentify.infractions.domain.StatutInfraction;
+import com.rentify.infractions.domain.*;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
-import java.util.List;
-import java.util.UUID;
+import java.time.*;
+import java.util.*;
 
-/** Accès à la base infractions_db (une base propre à ce microservice). */
-public interface InfractionRepository extends JpaRepository<Infraction, UUID> {
-
-    List<Infraction> findByStatut(StatutInfraction statut);
-
-    List<Infraction> findByVehiculeId(UUID vehiculeId);
+public interface InfractionRepository extends JpaRepository<Infraction, Long> {
+    List<Infraction> findByImmatriculation(String immatriculation);
 }
