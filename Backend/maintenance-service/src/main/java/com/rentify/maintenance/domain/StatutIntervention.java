@@ -1,8 +1,6 @@
 package com.rentify.maintenance.domain;
 
+/** État d'une intervention. */
 public enum StatutIntervention {
-    PLANIFIEE,
-    EN_COURS,
-    TERMINEE,
-    ANNULEE
+    PLANIFIEE, TERMINEE, ANNULEE
 }
