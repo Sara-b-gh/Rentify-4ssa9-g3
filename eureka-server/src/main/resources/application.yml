@@ -1,0 +1,26 @@
+# ===== Serveur Eureka (chapitre 4) =====
+spring:
+  application:
+    name: eureka-server
+
+server:
+  port: 8761
+
+eureka:
+  client:
+    # le serveur ne s'enregistre pas lui-même et ne récupère pas de registre (serveur unique)
+    register-with-eureka: false
+    fetch-registry: false
+  server:
+    # Mode d'auto-préservation : laisser actif en production.
+    # En développement, le dashboard affiche parfois un bandeau "EMERGENCY" : c'est normal.
+    enable-self-preservation: ${EUREKA_SELF_PRESERVATION:true}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: always

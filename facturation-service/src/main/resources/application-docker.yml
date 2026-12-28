@@ -1,0 +1,16 @@
+# Profil "docker" : la base MySQL de ce service tourne dans SON conteneur Docker
+# (docker compose up -d, voir docker/docker-compose.yml). Lancer avec le profil : docker
+spring:
+  datasource:
+    url: jdbc:mysql://localhost:3311/facturation_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+    username: root
+    password: root
+
+# Facturation publie réellement l'événement "PaiementEnregistre" sur RabbitMQ
+rentify:
+  events:
+    enabled: true
+management:
+  health:
+    rabbit:
+      enabled: true

@@ -1,0 +1,100 @@
+# ===== Configuration du microservice Notification =====
+server:
+  port: 8088
+
+spring:
+  application:
+    name: notification-service
+
+  # Base MySQL : une base propre à ce service (notification_db) - historique des emails
+  datasource:
+    url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:notification_db}?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+    username: ${DB_USER:root}
+    password: ${DB_PASSWORD:}
+
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+
+  # RabbitMQ : reçoit l'événement "PaiementEnregistre" publié par Facturation
+  rabbitmq:
+    host: ${RABBIT_HOST:localhost}
+    port: ${RABBIT_PORT:5672}
+    username: ${RABBIT_USER:guest}
+    password: ${RABBIT_PASSWORD:guest}
+    connection-timeout: 2000
+    listener:
+      simple:
+        auto-startup: ${RABBIT_ENABLED:false}   # false : démarre sans RabbitMQ
+        default-requeue-rejected: false         # un message en erreur n'est pas rejoué à l'infini
+        retry:
+          enabled: true                         # 3 tentatives avant abandon
+          max-attempts: 3
+
+  # SMTP : par défaut MailHog (docker-compose) -> http://localhost:8025 affiche les emails reçus.
+  # Pour un vrai Gmail : MAIL_HOST=smtp.gmail.com MAIL_PORT=587 MAIL_USER=... MAIL_PASSWORD=<mot de passe d'application>
+  #                      MAIL_AUTH=true MAIL_STARTTLS=true
+  mail:
+    host: ${MAIL_HOST:localhost}
+    port: ${MAIL_PORT:1025}
+    username: ${MAIL_USER:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail.smtp.auth: ${MAIL_AUTH:false}
+      mail.smtp.starttls.enable: ${MAIL_STARTTLS:false}
+      mail.smtp.connectiontimeout: 3000
+      mail.smtp.timeout: 5000
+      mail.smtp.writetimeout: 5000
+
+  cloud:
+    openfeign:
+      client:
+        config:
+          default:
+            connectTimeout: 2000
+            readTimeout: 3000
+
+rentify:
+  utilisateurs:
+    url: ${UTILISATEURS_URL:http://localhost:8087}
+  events:
+    exchange: rentify.events
+  notification:
+    from: ${MAIL_FROM:facturation@rentify.tn}
+    # Mode démo : si renseigné, TOUS les emails vont à cette adresse (au lieu de celle du client)
+    destinataire-force: ${NOTIF_FORCE_TO:}
+    # Destinataire des événements sans client (véhicule ajouté, infraction relevée...)
+    admin-email: ${NOTIF_ADMIN_TO:admin@rentify.tn}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: always
+  health:
+    rabbit:
+      enabled: ${RABBIT_ENABLED:false}   # /health reste UP même si RabbitMQ est arrêté
+    mail:
+      enabled: false                     # idem pour le serveur SMTP
+
+# ===== Service Discovery (chapitre 4) : Eureka Client =====
+eureka:
+  client:
+    enabled: ${EUREKA_ENABLED:false}
+    register-with-eureka: true
+    fetch-registry: true
+    healthcheck:
+      enabled: true
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka}
+  instance:
+    prefer-ip-address: true
+
+info:
+  app:
+    name: notification-service
+    description: Rentify - microservice notification (emails de facture)

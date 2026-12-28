@@ -1,0 +1,193 @@
+# ============================================================
+#  Rentify - infrastructure Docker
+#  * UNE base MySQL PAR microservice (conteneurs séparés = séparation PHYSIQUE des données)
+#  * RabbitMQ  : bus d'événements (interface http://localhost:15672, guest / guest)
+#  * MailHog   : faux serveur SMTP, boîte de réception http://localhost:8025
+#  * Adminer   : voir toutes les bases http://localhost:8090
+#  Démarrer :  docker compose up -d      Arrêter :  docker compose down
+#  (ajouter -v pour effacer aussi les données)
+# ============================================================
+name: rentify
+
+services:
+  mysql-flotte:
+    image: mysql:8.0
+    container_name: rentify-mysql-flotte
+    restart: unless-stopped
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: flotte_db
+    ports:
+      - "3307:3306"          # port de la machine : 3307  (3306 reste libre pour XAMPP)
+    volumes:
+      - flotte-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-proot"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  mysql-reservation:
+    image: mysql:8.0
+    container_name: rentify-mysql-reservation
+    restart: unless-stopped
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: reservation_db
+    ports:
+      - "3308:3306"          # port de la machine : 3308  (3306 reste libre pour XAMPP)
+    volumes:
+      - reservation-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-proot"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  mysql-contrats:
+    image: mysql:8.0
+    container_name: rentify-mysql-contrats
+    restart: unless-stopped
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: contrats_db
+    ports:
+      - "3309:3306"          # port de la machine : 3309  (3306 reste libre pour XAMPP)
+    volumes:
+      - contrats-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-proot"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  mysql-infractions:
+    image: mysql:8.0
+    container_name: rentify-mysql-infractions
+    restart: unless-stopped
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: infractions_db
+    ports:
+      - "3310:3306"          # port de la machine : 3310  (3306 reste libre pour XAMPP)
+    volumes:
+      - infractions-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-proot"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  mysql-facturation:
+    image: mysql:8.0
+    container_name: rentify-mysql-facturation
+    restart: unless-stopped
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: facturation_db
+    ports:
+      - "3311:3306"          # port de la machine : 3311  (3306 reste libre pour XAMPP)
+    volumes:
+      - facturation-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-proot"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  mysql-maintenance:
+    image: mysql:8.0
+    container_name: rentify-mysql-maintenance
+    restart: unless-stopped
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: maintenance_db
+    ports:
+      - "3312:3306"          # port de la machine : 3312  (3306 reste libre pour XAMPP)
+    volumes:
+      - maintenance-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-proot"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  mysql-utilisateurs:
+    image: mysql:8.0
+    container_name: rentify-mysql-utilisateurs
+    restart: unless-stopped
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: utilisateurs_db
+    ports:
+      - "3313:3306"          # port de la machine : 3313  (3306 reste libre pour XAMPP)
+    volumes:
+      - utilisateurs-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-proot"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  mysql-notification:
+    image: mysql:8.0
+    container_name: rentify-mysql-notification
+    restart: unless-stopped
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: notification_db
+    ports:
+      - "3314:3306"          # port de la machine : 3314  (3306 reste libre pour XAMPP)
+    volumes:
+      - notification-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-proot"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  rabbitmq:
+    image: rabbitmq:3.13-management
+    container_name: rentify-rabbitmq
+    restart: unless-stopped
+    ports:
+      - "5672:5672"         # AMQP (utilisé par les microservices)
+      - "15672:15672"       # interface web : guest / guest
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+
+  mailhog:
+    image: mailhog/mailhog
+    container_name: rentify-mailhog
+    restart: unless-stopped
+    ports:
+      - "1025:1025"         # SMTP (utilisé par notification-service)
+      - "8025:8025"         # boîte de réception web
+
+  adminer:
+    image: adminer
+    container_name: rentify-adminer
+    restart: unless-stopped
+    ports:
+      - "8090:8080"         # http://localhost:8090 : serveur = rentify-mysql-<service>, utilisateur root, mot de passe root
+
+volumes:
+  flotte-data:
+  reservation-data:
+  contrats-data:
+  infractions-data:
+  facturation-data:
+  maintenance-data:
+  utilisateurs-data:
+  notification-data:
