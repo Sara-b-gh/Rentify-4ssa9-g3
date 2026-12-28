@@ -9,9 +9,7 @@ import java.time.*;
 import java.util.*;
 
 public interface PeriodeIndisponibleRepository extends JpaRepository<PeriodeIndisponible, Long> {
-    Optional<PeriodeIndisponible> findBySourceIdAndMotif(Long sourceId, String motif);
     boolean existsByVehiculeIdAndDateDebutLessThanEqualAndDateFinGreaterThanEqual(
             Long vehiculeId, LocalDate fin, LocalDate debut);
     void deleteBySourceId(Long sourceId);
-    void deleteBySourceIdAndMotif(Long sourceId, String motif);
 }

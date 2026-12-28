@@ -1,5 +1,7 @@
 # flotte-service — Microservice Flotte (Rentify)
 
+Responsable : à compléter
+
 Contexte DDD : Flotte (véhicules, catégories, périodes d'indisponibilité)
 
 - Port : **8081**
@@ -27,11 +29,9 @@ Contexte DDD : Flotte (véhicules, catégories, périodes d'indisponibilité)
 | PUT | `/api/categories/{id}` | Modification | 200 / 400 / 404 / 409 |
 | DELETE | `/api/categories/{id}` | Suppression | 204 / 404 |
 | GET | `/api/vehicules` | Liste des véhicules | 200 |
-| GET | `/api/vehicules/disponibles?debut=2026-12-01&fin=2026-12-05` | Véhicules disponibles sur la période | 200 / 400 |
 | GET | `/api/vehicules/{id}` | Détail | 200 / 404 |
 | POST | `/api/vehicules` | Création | 201 / 400 / 404 / 409 / 503 |
 | PUT | `/api/vehicules/{id}` | Modification | 200 / 400 / 404 / 409 |
-| PATCH | `/api/vehicules/{id}/statut` | Modification ciblée du statut | 200 / 400 / 404 |
 | DELETE | `/api/vehicules/{id}` | Suppression | 204 / 404 |
 | GET | `/api/vehicules/{id}/disponibilite?debut=2026-12-01&fin=2026-12-05` | Disponibilité + prix (utilisé par Réservation) | 200 / 400 / 404 |
 | GET | `/api/vehicules/par-immatriculation/{immatriculation}` | Véhicule par immatriculation (utilisé par Infractions) | 200 / 404 |
@@ -63,13 +63,6 @@ Contexte DDD : Flotte (véhicules, catégories, périodes d'indisponibilité)
 }
 ```
 
-**PATCH /api/vehicules/{id}/statut**
-```json
-{
-  "statut": "EN_MAINTENANCE"
-}
-```
-
 **POST /api/periodes-indisponibles**
 ```json
 {
@@ -87,7 +80,6 @@ Contexte DDD : Flotte (véhicules, catégories, périodes d'indisponibilité)
 3. POST `/api/vehicules` avec la même immatriculation → 409.
 4. POST `/api/vehicules` avec `categorieId` = 99 → 404.
 5. GET `/api/vehicules/1/disponibilite?debut=2026-12-01&fin=2026-12-05` → `{"disponible":true,"prixJournalier":50.0}`.
-5a. GET `/api/vehicules/disponibles?debut=2026-12-01&fin=2026-12-05` → liste des véhicules disponibles sans période d'indisponibilité chevauchante.
 6. POST `/api/periodes-indisponibles` (véhicule 1, 2026-12-01 → 2026-12-10) → 201, puis refaire l'étape 5 → `disponible:false`.
 7. GET `/api/vehicules/999` → 404.
 8. GET `/api/vehicules/par-immatriculation/123%20TUN%204567` → le véhicule (utilisé par Infractions).
@@ -96,13 +88,6 @@ Contexte DDD : Flotte (véhicules, catégories, périodes d'indisponibilité)
 ## Tests unitaires
 
 `mvn test` (ou IntelliJ : clic droit sur `src/test` puis Run).
-
-## Événements RabbitMQ
-
-Flotte consomme `reservation.confirmee` et `reservation.annulee` sur l'échange `rentify.events`.
-Les messages sont appliqués de façon répétable en associant la période à l'identifiant de réservation.
-Les erreurs sont retentées trois fois, puis envoyées dans la file `flotte.reservation.dlq`.
-RabbitMQ est désactivé par défaut; démarrer le broker puis définir `RABBIT_ENABLED=true` pour activer la consommation.
 
 ## Pousser sur Git
 

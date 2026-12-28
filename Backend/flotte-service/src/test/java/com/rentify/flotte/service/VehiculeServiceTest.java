@@ -2,6 +2,7 @@ package com.rentify.flotte.service;
 
 import com.rentify.flotte.domain.*;
 import com.rentify.flotte.dto.*;
+import com.rentify.flotte.event.EvenementPublisher;
 import com.rentify.flotte.exception.*;
 import com.rentify.flotte.repository.*;
 import org.junit.jupiter.api.Test;
@@ -13,6 +14,7 @@ import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -27,6 +29,7 @@ class VehiculeServiceTest {
     @Mock VehiculeRepository repository;
     @Mock CategorieRepository categorieRepository;
     @Mock PeriodeIndisponibleRepository periodeRepository;
+    @Mock EvenementPublisher publisher;
     @InjectMocks VehiculeService service;
 
     private final LocalDate debut = LocalDate.of(2026, 12, 1);
@@ -84,53 +87,6 @@ class VehiculeServiceTest {
     }
 
     @Test
-    void listerDisponibles_exclutLesVehiculesAvecUnePeriodeBloquante() {
-        Vehicule libre = vehicule(StatutVehicule.DISPONIBLE);
-        Vehicule bloque = vehicule(StatutVehicule.DISPONIBLE);
-        bloque.setId(2L);
-        when(repository.findByStatut(StatutVehicule.DISPONIBLE)).thenReturn(java.util.List.of(libre, bloque));
-        when(periodeRepository.existsByVehiculeIdAndDateDebutLessThanEqualAndDateFinGreaterThanEqual(1L, fin, debut))
-                .thenReturn(false);
-        when(periodeRepository.existsByVehiculeIdAndDateDebutLessThanEqualAndDateFinGreaterThanEqual(2L, fin, debut))
-                .thenReturn(true);
-
-        assertEquals(java.util.List.of(libre), service.listerDisponibles(debut, fin));
-    }
-
-    @Test
-    void listerDisponibles_datesInversees_leve400() {
-        assertThrows(BadRequestException.class, () -> service.listerDisponibles(fin, debut));
-        verifyNoInteractions(repository, periodeRepository);
-    }
-
-    @Test
-    void modifierStatut_modifieUniquementLeStatut() {
-        Vehicule courant = vehicule(StatutVehicule.DISPONIBLE);
-        when(repository.findById(1L)).thenReturn(Optional.of(courant));
-        when(repository.save(courant)).thenReturn(courant);
-
-        Vehicule resultat = service.modifierStatut(1L, StatutVehicule.EN_MAINTENANCE);
-
-        assertSame(courant, resultat);
-        assertEquals(StatutVehicule.EN_MAINTENANCE, resultat.getStatut());
-        verify(repository).save(courant);
-    }
-
-    @Test
-    void modifierStatut_vehiculeAbsent_leve404() {
-        when(repository.findById(99L)).thenReturn(Optional.empty());
-
-        assertThrows(NotFoundException.class, () -> service.modifierStatut(99L, StatutVehicule.DISPONIBLE));
-        verify(repository, never()).save(any());
-    }
-
-    @Test
-    void modifierStatut_statutAbsent_leve400() {
-        assertThrows(BadRequestException.class, () -> service.modifierStatut(1L, null));
-        verifyNoInteractions(repository);
-    }
-
-    @Test
     void creer_categorieInconnue_leve404() {
         when(categorieRepository.existsById(99L)).thenReturn(false);
         VehiculeRequest req = new VehiculeRequest("123 TUN 1", "Renault", "Clio", 1000, 99L, null);
@@ -146,5 +102,25 @@ class VehiculeServiceTest {
         VehiculeRequest req = new VehiculeRequest("123 TUN 1", "Renault", "Clio", 1000, 1L, null);
 
         assertThrows(ConflictException.class, () -> service.creer(req));
+    }
+
+    @Test
+    void rechercherDisponibles_calculeLePrixTotalSurLaPeriode() {
+        // 2026-12-01 -> 2026-12-05 = 4 jours (fin - début, comme Réservation), tarif 50 => 200
+        Vehicule v = vehicule(StatutVehicule.DISPONIBLE);
+        v.setImmatriculation("123 TUN 4567");
+        when(categorieRepository.findAll()).thenReturn(List.of(categorie()));
+        when(repository.rechercherDisponibles(debut, fin, null)).thenReturn(List.of(v));
+
+        List<VehiculeDisponibleResponse> r = service.rechercherDisponibles(debut, fin, null);
+
+        assertEquals(1, r.size());
+        assertEquals(4, r.get(0).nombreJours());
+        assertEquals(200.0, r.get(0).prixTotal());
+    }
+
+    @Test
+    void rechercherDisponibles_datesInvalides_leveBadRequest() {
+        assertThrows(BadRequestException.class, () -> service.rechercherDisponibles(fin, debut, null));
     }
 }

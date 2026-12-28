@@ -28,12 +28,13 @@ public class VehiculeController {
         return service.lister();
     }
 
-    /** Recherche les véhicules disponibles sur une période donnée. */
+    /** POINT D'EXCELLENCE - 200 : véhicules louables sur [debut, fin] (catégorie facultative), avec prix total ; 400 dates invalides. */
     @GetMapping("/disponibles")
-    public List<Vehicule> listerDisponibles(
+    public List<VehiculeDisponibleResponse> disponibles(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate debut,
-            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fin) {
-        return service.listerDisponibles(debut, fin);
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fin,
+            @RequestParam(required = false) Long categorieId) {
+        return service.rechercherDisponibles(debut, fin, categorieId);
     }
 
     /** 200 trouvé, 404 introuvable. */
@@ -54,12 +55,6 @@ public class VehiculeController {
     @PutMapping("/{id}")
     public Vehicule modifier(@PathVariable Long id, @Valid @RequestBody VehiculeRequest req) {
         return service.modifier(id, req);
-    }
-
-    /** Modifie uniquement le statut du véhicule. */
-    @PatchMapping("/{id}/statut")
-    public Vehicule modifierStatut(@PathVariable Long id, @Valid @RequestBody StatutVehiculeRequest req) {
-        return service.modifierStatut(id, req.statut());
     }
 
     /** 204 supprimé, 404 introuvable. */

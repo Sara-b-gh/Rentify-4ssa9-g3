@@ -6,40 +6,29 @@ spring:
   application:
     name: flotte-service
 
-  # Validation des jetons JWT émis par le realm Keycloak Rentify.
-  security:
-    oauth2:
-      resourceserver:
-        jwt:
-          issuer-uri: ${KEYCLOAK_URL:http://localhost:8180}/realms/${KEYCLOAK_REALM:rentify}
-
   # Base MySQL (XAMPP) : une base propre à ce service (flotte_db), créée automatiquement
   datasource:
     url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:flotte_db}?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
     username: ${DB_USER:root}
     password: ${DB_PASSWORD:}
 
-  rabbitmq:
-    dynamic: ${RABBIT_ENABLED:false}
-    host: ${RABBIT_HOST:localhost}
-    port: ${RABBIT_PORT:5672}
-    username: ${RABBIT_USER:guest}
-    password: ${RABBIT_PASSWORD:guest}
-    listener:
-      simple:
-        auto-startup: ${RABBIT_ENABLED:false}
-        default-requeue-rejected: false
-        retry:
-          enabled: true
-          max-attempts: 3
-          initial-interval: 1000ms
-          multiplier: 2
-          max-interval: 5000ms
-
   jpa:
     hibernate:
       ddl-auto: update        # crée / met à jour les tables automatiquement
     open-in-view: false
+
+  # RabbitMQ : bus d'événements (Notification envoie les emails)
+  rabbitmq:
+    host: ${RABBIT_HOST:localhost}
+    port: ${RABBIT_PORT:5672}
+    username: ${RABBIT_USER:guest}
+    password: ${RABBIT_PASSWORD:guest}
+    connection-timeout: 2000   # ms : échec rapide si RabbitMQ est arrêté
+
+rentify:
+  events:
+    exchange: rentify.events
+    enabled: ${RABBIT_ENABLED:false}   # true : publie vraiment les événements sur RabbitMQ
 
 management:
   endpoints:
@@ -49,9 +38,6 @@ management:
   endpoint:
     health:
       show-details: always
-  health:
-    rabbit:
-      enabled: ${RABBIT_ENABLED:false}
 
 # ===== Service Discovery (chapitre 4) : Eureka Client =====
 # Inactif par défaut ; activé par le profil "eureka" (voir application-eureka.yml).
@@ -72,7 +58,3 @@ info:
   app:
     name: flotte-service
     description: Rentify - microservice flotte
-
-rentify:
-  events:
-    exchange: ${RENTIFY_EVENTS_EXCHANGE:rentify.events}
