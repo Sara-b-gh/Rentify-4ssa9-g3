@@ -76,3 +76,4 @@ info:
 rentify:
   events:
     exchange: ${RENTIFY_EVENTS_EXCHANGE:rentify.events}
+    enabled: ${RABBIT_ENABLED:false}

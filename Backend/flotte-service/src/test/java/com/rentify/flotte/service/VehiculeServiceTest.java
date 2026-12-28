@@ -27,6 +27,7 @@ class VehiculeServiceTest {
     @Mock VehiculeRepository repository;
     @Mock CategorieRepository categorieRepository;
     @Mock PeriodeIndisponibleRepository periodeRepository;
+    @Mock com.rentify.flotte.event.EvenementPublisher publisher;
     @InjectMocks VehiculeService service;
 
     private final LocalDate debut = LocalDate.of(2026, 12, 1);
