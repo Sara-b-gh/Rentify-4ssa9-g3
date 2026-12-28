@@ -1,41 +1,41 @@
 package com.rentify.infractions.domain;
 
 import jakarta.persistence.*;
+import java.time.*;
 
-import java.time.LocalDateTime;
-import java.util.UUID;
-
-/**
- * Entité interne de l'agrégat Infraction (DDD) : n'existe pas sans son infraction.
- * Le contrat et le conducteur appartiennent au service Contrats : on ne garde que leurs identifiants.
- */
+/** Conducteur identifié pour une infraction (0 ou 1 par infraction). */
 @Entity
 @Table(name = "identifications_conducteur")
 public class IdentificationConducteur {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.UUID)
-    private UUID id;
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(nullable = false, unique = true)
+    private Long infractionId;
 
     @Column(nullable = false)
-    private UUID contratId;          // identifiant du contrat (service Contrats)
+    private Long contratId;
 
     @Column(nullable = false)
-    private String conducteurId;     // identifiant du conducteur (userId Keycloak)
+    private Long conducteurId;
 
-    @Column(nullable = false)
-    private LocalDateTime dateIdentification;
+    @Column
+    private LocalDateTime dateIdentification = LocalDateTime.now();
 
-    protected IdentificationConducteur() { }   // requis par JPA
-
-    public IdentificationConducteur(UUID contratId, String conducteurId) {
-        this.contratId = contratId;
-        this.conducteurId = conducteurId;
-        this.dateIdentification = LocalDateTime.now();
+    public IdentificationConducteur() {
     }
 
-    public UUID getId() { return id; }
-    public UUID getContratId() { return contratId; }
-    public String getConducteurId() { return conducteurId; }
+    public Long getId() { return id; }
+    public void setId(Long id) { this.id = id; }
+
+    public Long getInfractionId() { return infractionId; }
+    public void setInfractionId(Long infractionId) { this.infractionId = infractionId; }
+    public Long getContratId() { return contratId; }
+    public void setContratId(Long contratId) { this.contratId = contratId; }
+    public Long getConducteurId() { return conducteurId; }
+    public void setConducteurId(Long conducteurId) { this.conducteurId = conducteurId; }
     public LocalDateTime getDateIdentification() { return dateIdentification; }
+    public void setDateIdentification(LocalDateTime dateIdentification) { this.dateIdentification = dateIdentification; }
 }

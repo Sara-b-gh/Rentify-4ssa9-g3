@@ -1,30 +1,17 @@
 package com.rentify.infractions.web;
 
-import com.rentify.infractions.domain.StatutInfraction;
-import com.rentify.infractions.dto.CorrigerConducteurRequest;
-import com.rentify.infractions.dto.DeclarerInfractionRequest;
-import com.rentify.infractions.dto.IdentificationResponse;
-import com.rentify.infractions.dto.InfractionResponse;
+import com.rentify.infractions.domain.*;
+import com.rentify.infractions.dto.*;
 import com.rentify.infractions.service.InfractionService;
-import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PatchMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
-import java.util.List;
-import java.util.UUID;
+import java.time.*;
+import java.util.*;
 
-/** API REST du microservice Infractions. Rôle (Keycloak) : AGENT pour déclarer et corriger (401/403). */
-@Tag(name = "Infractions", description = "Déclaration des infractions et identification du conducteur")
+/** API REST : Infraction (radar, stationnement...) relevée sur un véhicule. */
 @RestController
 @RequestMapping("/api/infractions")
 public class InfractionController {
@@ -35,45 +22,55 @@ public class InfractionController {
         this.service = service;
     }
 
-    /** Déclarer une infraction et identifier le conducteur : 201, 400, 404, 503. */
-    @Operation(summary = "Déclarer une infraction et identifier le conducteur (201, 400, 404, 503)")
-    @PostMapping
-    public ResponseEntity<InfractionResponse> declarer(@Valid @RequestBody DeclarerInfractionRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(InfractionResponse.from(service.declarer(request)));
-    }
-
-    /** Lister les infractions (filtre facultatif par statut) : 200. */
-    @Operation(summary = "Lister les infractions, filtre facultatif par statut (200)")
+    /** 200 : liste complète. */
     @GetMapping
-    public List<InfractionResponse> lister(@RequestParam(required = false) StatutInfraction statut) {
-        return service.lister(statut).stream().map(InfractionResponse::from).toList();
+    public List<Infraction> lister() {
+        return service.lister();
     }
 
-    /** Détail d'une infraction : 200, 404. */
-    @Operation(summary = "Détail d'une infraction (200, 404)")
+    /** 200 trouvé, 404 introuvable. */
+    /** POINT D'EXCELLENCE - 200 : statistiques des infractions (total, montants, par statut, par lieu). */
+    @GetMapping("/statistiques")
+    public StatistiquesInfractionsResponse statistiques() {
+        return service.statistiques();
+    }
+
     @GetMapping("/{id}")
-    public InfractionResponse get(@PathVariable UUID id) {
-        return InfractionResponse.from(service.get(id));
+    public Infraction trouver(@PathVariable Long id) {
+        return service.trouver(id);
     }
 
-    /** Conducteur identifié : 200, 404. */
-    @Operation(summary = "Conducteur identifié pour une infraction (200, 404)")
-    @GetMapping("/{id}/conducteur")
-    public IdentificationResponse conducteur(@PathVariable UUID id) {
-        return IdentificationResponse.from(service.conducteur(id));
+
+    /** 201 créé, 400 données invalides, 404 référence introuvable, 409 conflit, 503 service distant indisponible. */
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    public Infraction creer(@Valid @RequestBody InfractionRequest req) {
+        return service.creer(req);
     }
 
-    /** Relancer l'identification (si Contrats était en panne) : 200, 404, 409, 503. */
-    @Operation(summary = "Relancer l'identification du conducteur (200, 404, 409, 503)")
-    @PostMapping("/{id}/identification")
-    public InfractionResponse relancer(@PathVariable UUID id) {
-        return InfractionResponse.from(service.relancerIdentification(id));
+    /** 200 modifié, 400, 404, 409. */
+    @PutMapping("/{id}")
+    public Infraction modifier(@PathVariable Long id, @Valid @RequestBody InfractionRequest req) {
+        return service.modifier(id, req);
     }
 
-    /** Corriger le conducteur manuellement : 200, 400, 404. */
-    @Operation(summary = "Corriger le conducteur manuellement (200, 400, 404)")
-    @PatchMapping("/{id}/conducteur")
-    public InfractionResponse corriger(@PathVariable UUID id, @Valid @RequestBody CorrigerConducteurRequest request) {
-        return InfractionResponse.from(service.corrigerConducteur(id, request));
+    /** 204 supprimé, 404 introuvable. */
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void supprimer(@PathVariable Long id) {
+        service.supprimer(id);
+    }
+
+    /** Infractions d'un véhicule (par immatriculation). */
+    @GetMapping("/par-immatriculation/{immatriculation}")
+    public List<Infraction> parImmatriculation(@PathVariable String immatriculation) {
+        return service.listerParImmatriculation(immatriculation);
+    }
+
+    /** Identifie automatiquement le conducteur : 201, 404, 409 déjà identifiée, 503 service distant indisponible. */
+    @PostMapping("/{id}/identifier")
+    @ResponseStatus(HttpStatus.CREATED)
+    public IdentificationConducteur identifier(@PathVariable Long id) {
+        return service.identifier(id);
     }
 }
