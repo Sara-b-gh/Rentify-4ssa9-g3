@@ -10,4 +10,8 @@ import java.util.*;
 
 public interface FactureRepository extends JpaRepository<Facture, Long> {
     boolean existsByContratId(Long contratId);
+
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Query("select f from Facture f where f.id = :id")
+    Optional<Facture> verrouiller(@Param("id") Long id);
 }

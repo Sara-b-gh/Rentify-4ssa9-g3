@@ -24,6 +24,7 @@ class FactureServiceTest {
 
     @Mock FactureRepository repository;
     @Mock PaiementRepository paiementRepository;
+    @Mock PenaliteRepository penaliteRepository;
     @Mock ContratClient contratClient;
     @Mock ReservationClient reservationClient;
     @InjectMocks FactureService service;
@@ -55,5 +56,30 @@ class FactureServiceTest {
 
         assertThrows(ConflictException.class, () -> service.creer(new FactureRequest(1L)));
         verifyNoInteractions(contratClient);
+    }
+
+    @Test
+    void synthese_refleteLesPaiementsPartiels() {
+        Facture f = new Facture();
+        f.setId(7L);
+        f.setContratId(3L);
+        f.setClientId(4L);
+        f.setMontantTotal(250.0);
+        when(repository.findAll()).thenReturn(java.util.List.of(f));
+        when(paiementRepository.totauxParFacture())
+                .thenReturn(java.util.Collections.singletonList(new Object[]{7L, 100.0}));
+        FactureResume resume = service.synthese().getFirst();
+        assertEquals("PARTIELLE", resume.statut());
+        assertEquals(150.0, resume.reste());
+    }
+
+    @Test
+    void supprimer_refuseFactureAvecPaiements() {
+        Facture f = new Facture();
+        f.setId(7L);
+        when(repository.verrouiller(7L)).thenReturn(java.util.Optional.of(f));
+        when(paiementRepository.existsByFactureId(7L)).thenReturn(true);
+        assertThrows(ConflictException.class, () -> service.supprimer(7L));
+        verify(repository, never()).delete(any());
     }
 }

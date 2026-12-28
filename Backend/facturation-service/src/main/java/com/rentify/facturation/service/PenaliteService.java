@@ -5,6 +5,7 @@ import com.rentify.facturation.dto.*;
 import com.rentify.facturation.exception.*;
 import com.rentify.facturation.repository.*;
 import com.rentify.facturation.client.*;
+import com.rentify.facturation.event.EvenementPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -18,8 +19,10 @@ public class PenaliteService {
     private final PenaliteRepository repository;
     private final FactureRepository factureRepository;
     private final InfractionClient infractionClient;
+    private final EvenementPublisher publisher;   // événements RabbitMQ -> emails
 
-    public PenaliteService(PenaliteRepository repository, FactureRepository factureRepository, InfractionClient infractionClient) {
+    public PenaliteService(PenaliteRepository repository, FactureRepository factureRepository, InfractionClient infractionClient, EvenementPublisher publisher) {
+        this.publisher = publisher;
         this.repository = repository;
         this.factureRepository = factureRepository;
         this.infractionClient = infractionClient;
@@ -39,12 +42,10 @@ public class PenaliteService {
 
     @Transactional
     public Penalite creer(PenaliteRequest req) {
-        verifier(req, null);
+        Facture f = verifier(req);
         Penalite e = new Penalite();
         appliquer(e, req);
         // Appels RÉELS au service Infractions : infraction identifiée et appartenant au contrat de la facture
-        Facture f = factureRepository.findById(req.factureId())
-                .orElseThrow(() -> new NotFoundException("Facture introuvable : " + req.factureId()));
         InfractionDto i = AppelDistant.appeler("infractions-service", "Infraction",
                 () -> infractionClient.trouver(req.infractionId()));
         if (!"IDENTIFIEE".equals(i.statut())) {
@@ -55,13 +56,22 @@ public class PenaliteService {
         if (!ident.contratId().equals(f.getContratId())) {
             throw new ConflictException("Cette infraction concerne un autre contrat que celui de la facture");
         }
-        e.setMontant(i.montant());
+        if (i.montant() == null || !Double.isFinite(i.montant()) || i.montant() <= 0) {
+            throw new ConflictException("Montant de l'infraction invalide");
+        }
+        e.setMontant(Montants.arrondir(i.montant()));
         Penalite saved = repository.save(e);
         // La pénalité augmente le montant total de la facture
-        factureRepository.findById(req.factureId()).ifPresent(facture -> {
-            facture.setMontantTotal(facture.getMontantTotal() + saved.getMontant());
+        {
+            Facture facture = f;
+            facture.setMontantTotal(Montants.decimal(facture.getMontantTotal()).add(Montants.decimal(saved.getMontant())).doubleValue());
             factureRepository.save(facture);
-        });
+            // Email au client : pénalité ajoutée à sa facture
+            publisher.publier("penalite.ajoutee", EvenementPublisher.donnees(
+                    "penaliteId", saved.getId(), "factureId", facture.getId(), "contratId", facture.getContratId(),
+                    "clientId", facture.getClientId(), "infractionId", saved.getInfractionId(),
+                    "montantPenalite", saved.getMontant(), "nouveauTotal", facture.getMontantTotal()));
+        }
         return saved;
     }
 
@@ -71,8 +81,8 @@ public class PenaliteService {
     }
 
     /** Règles métier (400 / 404 / 409). "courant" vaut null à la création. */
-    private void verifier(PenaliteRequest req, Penalite courant) {
-        Facture f = factureRepository.findById(req.factureId())
+    private Facture verifier(PenaliteRequest req) {
+        Facture f = factureRepository.verrouiller(req.factureId())
                 .orElseThrow(() -> new NotFoundException("Facture introuvable : " + req.factureId()));
         if (f.getStatut() == StatutFacture.PAYEE) {
             throw new ConflictException("Impossible d'ajouter une pénalité à une facture payée");
@@ -80,5 +90,11 @@ public class PenaliteService {
         if (repository.existsByInfractionId(req.infractionId())) {
             throw new ConflictException("Cette infraction est déjà facturée");
         }
+        return f;
+    }
+
+    @Transactional(readOnly = true)
+    public List<Penalite> listerParFacture(Long factureId) {
+        return repository.findByFactureId(factureId);
     }
 }

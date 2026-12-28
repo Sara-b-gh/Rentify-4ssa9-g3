@@ -10,4 +10,6 @@ import java.util.*;
 
 public interface PenaliteRepository extends JpaRepository<Penalite, Long> {
     boolean existsByInfractionId(Long infractionId);
+    boolean existsByFactureId(Long factureId);
+    List<Penalite> findByFactureId(Long factureId);
 }

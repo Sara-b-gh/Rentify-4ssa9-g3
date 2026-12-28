@@ -25,6 +25,7 @@ class PaiementServiceTest {
 
     @Mock PaiementRepository repository;
     @Mock FactureRepository factureRepository;
+    @Mock com.rentify.facturation.event.PaiementEventPublisher publisher;
     @InjectMocks PaiementService service;
 
     private Facture facture(double total, StatutFacture statut) {
@@ -38,7 +39,7 @@ class PaiementServiceTest {
     @Test
     void creer_paiementPartiel_factureResteEmise() {
         Facture f = facture(250.0, StatutFacture.EMISE);
-        when(factureRepository.findById(1L)).thenReturn(Optional.of(f));
+        when(factureRepository.verrouiller(1L)).thenReturn(Optional.of(f));
         when(repository.totalPaye(1L)).thenReturn(0.0, 100.0);
         when(repository.save(any(Paiement.class))).thenAnswer(i -> i.getArgument(0));
 
@@ -50,7 +51,7 @@ class PaiementServiceTest {
     @Test
     void creer_paiementSoldeLaFacture_devientPayee() {
         Facture f = facture(250.0, StatutFacture.EMISE);
-        when(factureRepository.findById(1L)).thenReturn(Optional.of(f));
+        when(factureRepository.verrouiller(1L)).thenReturn(Optional.of(f));
         when(repository.totalPaye(1L)).thenReturn(0.0, 250.0);
         when(repository.save(any(Paiement.class))).thenAnswer(i -> i.getArgument(0));
 
@@ -62,7 +63,7 @@ class PaiementServiceTest {
 
     @Test
     void creer_montantSuperieurAuReste_leve409() {
-        when(factureRepository.findById(1L)).thenReturn(Optional.of(facture(250.0, StatutFacture.EMISE)));
+        when(factureRepository.verrouiller(1L)).thenReturn(Optional.of(facture(250.0, StatutFacture.EMISE)));
         when(repository.totalPaye(1L)).thenReturn(0.0);
 
         assertThrows(ConflictException.class,
@@ -72,7 +73,7 @@ class PaiementServiceTest {
 
     @Test
     void creer_factureDejaPayee_leve409() {
-        when(factureRepository.findById(1L)).thenReturn(Optional.of(facture(250.0, StatutFacture.PAYEE)));
+        when(factureRepository.verrouiller(1L)).thenReturn(Optional.of(facture(250.0, StatutFacture.PAYEE)));
 
         assertThrows(ConflictException.class,
                 () -> service.creer(new PaiementRequest(1L, 10.0, ModePaiement.CARTE)));
@@ -80,9 +81,26 @@ class PaiementServiceTest {
 
     @Test
     void creer_factureInconnue_leve404() {
-        when(factureRepository.findById(1L)).thenReturn(Optional.empty());
+        when(factureRepository.verrouiller(1L)).thenReturn(Optional.empty());
 
         assertThrows(NotFoundException.class,
                 () -> service.creer(new PaiementRequest(1L, 10.0, ModePaiement.CARTE)));
+    }
+
+    @Test
+    void creer_montantFractionInvalide_leve400() {
+        assertThrows(BadRequestException.class,
+              () -> service.creer(new PaiementRequest(1L, 0.0001, ModePaiement.CARTE)));
+        verifyNoInteractions(repository, factureRepository);
+    }
+
+    @Test
+    void creer_publieUnEvenementAvecLeSolde() {
+        Facture f = facture(250.0, StatutFacture.EMISE);
+        when(factureRepository.verrouiller(1L)).thenReturn(Optional.of(f));
+        when(repository.totalPaye(1L)).thenReturn(100.0, 150.0);
+        when(repository.save(any(Paiement.class))).thenAnswer(i -> i.getArgument(0));
+        service.creer(new PaiementRequest(1L, 50.0, ModePaiement.CARTE));
+        verify(publisher).paiementEnregistre(argThat(e -> e.resteAPayer() == 100.0 && !e.factureSoldee()));
     }
 }

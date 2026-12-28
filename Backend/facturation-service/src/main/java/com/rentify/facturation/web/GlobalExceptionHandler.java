@@ -26,6 +26,11 @@ public class GlobalExceptionHandler {
         return reponse(HttpStatus.NOT_FOUND, e.getMessage());
     }
 
+    @ExceptionHandler(org.springframework.dao.DataIntegrityViolationException.class)
+    public ResponseEntity<Map<String, Object>> doublon(org.springframework.dao.DataIntegrityViolationException e) {
+        return reponse(HttpStatus.CONFLICT, "Opération incompatible avec les données existantes (doublon ou contrainte)");
+    }
+
     @ExceptionHandler(ConflictException.class)
     public ResponseEntity<Map<String, Object>> conflit(ConflictException e) {
         return reponse(HttpStatus.CONFLICT, e.getMessage());

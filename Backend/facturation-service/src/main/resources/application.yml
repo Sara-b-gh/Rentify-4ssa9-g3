@@ -16,6 +16,14 @@ spring:
     hibernate:
       ddl-auto: update        # crée / met à jour les tables automatiquement
     open-in-view: false
+  # RabbitMQ : bus d'événements (publie un événement à chaque paiement)
+  rabbitmq:
+    host: ${RABBIT_HOST:localhost}
+    port: ${RABBIT_PORT:5672}
+    username: ${RABBIT_USER:guest}
+    password: ${RABBIT_PASSWORD:guest}
+    connection-timeout: 2000   # ms : échec rapide si RabbitMQ est arrêté
+
   cloud:
     openfeign:
       client:
@@ -32,6 +40,9 @@ rentify:
     url: ${RESERVATION_URL:http://localhost:8082}
   infractions:
     url: ${INFRACTIONS_URL:http://localhost:8084}
+  events:
+    exchange: rentify.events
+    enabled: ${RABBIT_ENABLED:false}   # true : publie vraiment les événements sur RabbitMQ
 
 management:
   endpoints:
@@ -41,6 +52,9 @@ management:
   endpoint:
     health:
       show-details: always
+  health:
+    rabbit:
+      enabled: ${RABBIT_ENABLED:false}   # ne rend pas /health DOWN si RabbitMQ est arrêté
 
 # ===== Service Discovery (chapitre 4) : Eureka Client =====
 # Inactif par défaut ; activé par le profil "eureka" (voir application-eureka.yml).

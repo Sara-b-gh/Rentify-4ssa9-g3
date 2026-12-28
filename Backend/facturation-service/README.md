@@ -1,5 +1,7 @@
 # facturation-service — Microservice Facturation (Rentify)
 
+Responsable : à compléter
+
 Contexte DDD : Facturation (factures, paiements, pénalités liées aux infractions)
 
 - Port : **8085**

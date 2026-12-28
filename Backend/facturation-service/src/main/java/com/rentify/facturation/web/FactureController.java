@@ -28,6 +28,12 @@ public class FactureController {
         return service.lister();
     }
 
+    /** Synthèse financière des factures, incluant les règlements partiels. */
+    @GetMapping("/synthese")
+    public List<FactureResume> synthese() {
+        return service.synthese();
+    }
+
     /** 200 trouvé, 404 introuvable. */
     @GetMapping("/{id}")
     public Facture trouver(@PathVariable Long id) {

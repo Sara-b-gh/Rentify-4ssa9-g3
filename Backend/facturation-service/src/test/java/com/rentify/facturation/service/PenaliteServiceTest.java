@@ -27,6 +27,7 @@ class PenaliteServiceTest {
     @Mock PenaliteRepository repository;
     @Mock FactureRepository factureRepository;
     @Mock InfractionClient infractionClient;
+    @Mock com.rentify.facturation.event.EvenementPublisher publisher;
     @InjectMocks PenaliteService service;
 
     private final PenaliteRequest req = new PenaliteRequest(1L, 1L);
@@ -43,7 +44,7 @@ class PenaliteServiceTest {
     @Test
     void creer_ok_ajouteLeMontantALaFacture() {
         Facture f = facture();
-        when(factureRepository.findById(1L)).thenReturn(Optional.of(f));
+        when(factureRepository.verrouiller(1L)).thenReturn(Optional.of(f));
         when(infractionClient.trouver(1L)).thenReturn(new InfractionDto(1L, 60.0, "IDENTIFIEE"));
         when(infractionClient.parInfraction(1L)).thenReturn(new IdentificationDto(1L, 1L, 1L, 10L));
         when(repository.save(any(Penalite.class))).thenAnswer(i -> i.getArgument(0));
@@ -56,7 +57,7 @@ class PenaliteServiceTest {
 
     @Test
     void creer_infractionNonIdentifiee_leve409() {
-        when(factureRepository.findById(1L)).thenReturn(Optional.of(facture()));
+        when(factureRepository.verrouiller(1L)).thenReturn(Optional.of(facture()));
         when(infractionClient.trouver(1L)).thenReturn(new InfractionDto(1L, 60.0, "NOUVELLE"));
 
         assertThrows(ConflictException.class, () -> service.creer(req));
@@ -65,7 +66,7 @@ class PenaliteServiceTest {
 
     @Test
     void creer_autreContrat_leve409() {
-        when(factureRepository.findById(1L)).thenReturn(Optional.of(facture()));
+        when(factureRepository.verrouiller(1L)).thenReturn(Optional.of(facture()));
         when(infractionClient.trouver(1L)).thenReturn(new InfractionDto(1L, 60.0, "IDENTIFIEE"));
         when(infractionClient.parInfraction(1L)).thenReturn(new IdentificationDto(1L, 1L, 2L, 10L));
 
@@ -74,7 +75,7 @@ class PenaliteServiceTest {
 
     @Test
     void creer_dejaFacturee_leve409() {
-        when(factureRepository.findById(1L)).thenReturn(Optional.of(facture()));
+        when(factureRepository.verrouiller(1L)).thenReturn(Optional.of(facture()));
         when(repository.existsByInfractionId(1L)).thenReturn(true);
 
         assertThrows(ConflictException.class, () -> service.creer(req));

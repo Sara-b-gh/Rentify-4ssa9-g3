@@ -28,6 +28,11 @@ public class PenaliteController {
         return service.lister();
     }
 
+    @GetMapping("/par-facture/{factureId}")
+    public List<Penalite> parFacture(@PathVariable Long factureId) {
+        return service.listerParFacture(factureId);
+    }
+
     /** 200 trouvé, 404 introuvable. */
     @GetMapping("/{id}")
     public Penalite trouver(@PathVariable Long id) {

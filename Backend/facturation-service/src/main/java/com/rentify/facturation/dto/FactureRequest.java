@@ -6,5 +6,5 @@ import java.time.*;
 
 /** Données reçues pour créer / modifier : Facture d'un contrat de location (montantTotal = location + pénalités). */
 public record FactureRequest(
-        @NotNull Long contratId) {
+        @NotNull @Positive Long contratId) {
 }
